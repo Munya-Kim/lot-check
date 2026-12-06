@@ -1,0 +1,451 @@
+{
+const WEEK = 7 * 24 * 3600 * 1000;
+const KEY = 'lotcheck.cars.v1', SKEY = 'lotcheck.settings.v1';
+const CONCURRENCY = 3;
+// Two interchangeable Apify scrapers. Both return Facebook's own listing fields (marketplace_listing_title, listing_price, …).
+const ACTORS = {
+  apify: { id: 'apify~facebook-marketplace-scraper', start: 0, item: 0.0062,
+    input: (c, per) => ({ startUrls: [{ url: fbUrl(c) }], resultsLimit: per, includeListingDetails: false }) },
+  memo23: { id: 'memo23~facebook-marketplace-scraper-ppe', start: 0.005, item: 0.0015,
+    input: (c, per) => ({ searchQuery: searchText(c), marketplaceLocation: cityslug(), categories: ['vehicles'], maxItems: per,
+      sortBy: 'best_match', minDelay: 1, maxDelay: 2, includeSeller: false }) }
+};
+const actor = () => ACTORS[settings.scraper] || ACTORS.apify;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => n == null || isNaN(n) ? '—' : '$' + Math.round(n).toLocaleString('en-US');
+const kmi = n => n >= 1000 ? Math.round(n / 1000) + 'k mi' : n + ' mi';
+const costPer = () => actor().start + (+settings.per || 30) * actor().item;
+
+// ---------- storage (local only, auto-expires after 7 days) ----------
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { toast('Phone storage is full'); } };
+let cars = load(KEY, {});
+const settings = Object.assign({ token: '', scraper: 'apify', city: '', spread: '0', per: '30', auto: '1', margin: '20', fees: '800' }, load(SKEY, {}));
+let current = null;
+
+for (const c of Object.values(cars)) {                         // migrate + reset pulls cut off by closing the app
+  if (c.prices) { c.listings = c.prices.map(p => ({ p, m: 1 })); delete c.prices; }
+  c.listings ||= [];
+  if (c.fetch && (c.fetch.s === 'run' || c.fetch.s === 'queued')) c.fetch = { s: 'err', msg: 'Interrupted. Tap Pull prices' };
+}
+function purge() {
+  const now = Date.now(); let n = 0;
+  for (const id in cars) if (now - cars[id].added > WEEK) { delete cars[id]; n++; }
+  if (n) save(KEY, cars);
+  return n;
+}
+const saveAll = () => { save(KEY, cars); renderList(); };
+const touch = c => { c.updated = Date.now(); saveAll(); };
+
+// ---------- VIN helpers ----------
+const TR = {A:1,B:2,C:3,D:4,E:5,F:6,G:7,H:8,J:1,K:2,L:3,M:4,N:5,P:7,R:9,S:2,T:3,U:4,V:5,W:6,X:7,Y:8,Z:9};
+const W = [8,7,6,5,4,3,2,10,0,9,8,7,6,5,4,3,2];
+const vinOk = v => /^[A-HJ-NPR-Z0-9]{17}$/.test(v);
+function checkDigitOk(v) {
+  let s = 0;
+  for (let i = 0; i < 17; i++) { const c = v[i]; s += (/\d/.test(c) ? +c : TR[c]) * W[i]; }
+  const r = s % 11; return v[8] === (r === 10 ? 'X' : String(r));
+}
+function cleanScan(raw) {
+  let t = String(raw).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (t.length === 18 && t[0] === 'I') t = t.slice(1);           // import marker on some windshield labels
+  if (vinOk(t)) return t;
+  const m = t.match(/[A-HJ-NPR-Z0-9]{17}/g);
+  return m ? (m.find(checkDigitOk) || m[0]) : null;
+}
+const YC = 'ABCDEFGHJKLMNPRSTVWXY123456789';
+function offlineYear(v) {
+  const i = YC.indexOf(v[9]); if (i < 0) return null;
+  let y = (/[A-Z]/.test(v[6]) ? 2010 : 1980) + i;
+  if (y > new Date().getFullYear() + 1) y -= 30;
+  return y;
+}
+const WMI = [['1GC','Chevrolet'],['1GT','GMC'],['1G1','Chevrolet'],['1G4','Buick'],['1G6','Cadillac'],['1GN','Chevrolet'],['1GK','GMC'],['1G','GM'],['2G','GM'],['3G','GM'],
+  ['1FT','Ford'],['1FM','Ford'],['1FA','Ford'],['1F','Ford'],['2F','Ford'],['3F','Ford'],['1L','Lincoln'],['5L','Lincoln'],['1C4','Jeep'],['1C6','Ram'],['3C6','Ram'],['1C3','Dodge'],['2C3','Dodge'],['1J','Jeep'],['1C','Stellantis'],['2C','Stellantis'],['3C','Stellantis'],
+  ['4T','Toyota'],['5T','Toyota'],['2T','Toyota'],['JT','Toyota'],['1H','Honda'],['2H','Honda'],['5J','Honda'],['JH','Honda'],['19X','Honda'],['1N','Nissan'],['3N','Nissan'],['5N1','Nissan'],['JN','Nissan'],
+  ['KM','Hyundai'],['5NP','Hyundai'],['5NM','Hyundai'],['KN','Kia'],['5X','Kia'],['WBA','BMW'],['WBS','BMW'],['5UX','BMW'],['WDD','Mercedes-Benz'],['WDC','Mercedes-Benz'],['4JG','Mercedes-Benz'],['55S','Mercedes-Benz'],['W1K','Mercedes-Benz'],
+  ['WVW','Volkswagen'],['WVG','Volkswagen'],['3VW','Volkswagen'],['1VW','Volkswagen'],['WAU','Audi'],['WA1','Audi'],['JM','Mazda'],['JF','Subaru'],['4S','Subaru'],['5YJ','Tesla'],['7SA','Tesla'],['SAL','Land Rover'],['SAJ','Jaguar'],['YV','Volvo'],['JA','Mitsubishi'],['WP0','Porsche'],['WP1','Porsche'],['ZFA','Fiat'],['KL','Chevrolet']];
+const offlineMake = v => (WMI.find(([p]) => v.startsWith(p)) || [, ''])[1];
+const tc = s => s.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()).replace(/\bBmw\b|\bGmc\b/g, m => m.toUpperCase());
+
+async function decodeVin(v) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 6000);
+  try {
+    const r = await fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/${v}?format=json`, { signal: ctl.signal });
+    const d = (await r.json()).Results[0];
+    if (!d.Make) throw 0;
+    const eng = [d.DisplacementL && (+d.DisplacementL).toFixed(1) + 'L', d.EngineCylinders && d.EngineCylinders + '-cyl', d.FuelTypePrimary && d.FuelTypePrimary !== 'Gasoline' && d.FuelTypePrimary].filter(Boolean).join(' ');
+    const trim = d.Trim || d.Series || '';
+    return { year: +d.ModelYear || offlineYear(v), make: tc(d.Make), model: d.Model || '', trim: trim.includes('/') ? '' : trim,
+      tags: [d.BodyClass, eng, d.DriveType].filter(Boolean), offline: false };
+  } catch {
+    return { year: offlineYear(v), make: offlineMake(v), model: '', trim: '', tags: [], offline: true };
+  } finally { clearTimeout(t); }
+}
+function parseTyped(s) {
+  const m = s.match(/\b(19[5-9]\d|20\d\d)\b/);
+  const w = s.replace(m ? m[0] : '', '').trim().replace(/\s+/g, ' ').split(' ');
+  return { year: m ? +m[1] : null, make: tc(w[0] || ''), model: w.slice(1).join(' '), trim: '', tags: [], offline: false };
+}
+function newCar(id, vin, info, lot, miles) {
+  const now = Date.now();
+  return { id, vin, ...info, lot: lot || '', miles: miles || null, listings: [], fetch: null, myMax: '', notes: '', verdict: '', added: now, updated: now };
+}
+
+// ---------- Marketplace search ----------
+const searchText = c => {
+  const base = [c.make, c.model].filter(Boolean).join(' ');
+  return +settings.spread ? base : [c.year, base].filter(Boolean).join(' ');
+};
+const cityslug = () => settings.city.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+// Marketplace's own vehicle filters: model-year range keeps the pull on the right year.
+const fbUrl = c => {
+  const p = new URLSearchParams({ query: searchText(c) });
+  if (c.year) { p.set('minYear', c.year - +settings.spread); p.set('maxYear', c.year + +settings.spread); }
+  p.set('exact', 'false');
+  return `https://www.facebook.com/marketplace/${cityslug() ? cityslug() + '/' : ''}search?${p}`;
+};
+
+const num = v => { const n = parseFloat(String(v ?? '').replace(/[^0-9.]/g, '')); return isNaN(n) ? null : n; };
+function milesOf(it) {
+  const o = it.vehicle?.odometer?.value; if (num(o)) return Math.round(num(o));
+  const subs = (it.custom_sub_titles_with_rendering_flags || it.subtitles || []).map(s => s?.subtitle ?? s).join(' ');
+  const m = subs.match(/([\d.,]+)\s*(k)?\s*(miles|mi\b|km)/i);
+  return m ? Math.round(num(m[1]) * (m[2] ? 1000 : 1)) : null;
+}
+function itemUrl(it) {
+  const u = it.listingUrl || it.itemUrl || it.url || (it.id && `https://www.facebook.com/marketplace/item/${it.id}`);
+  return typeof u === 'string' && /^https:\/\/(www\.|m\.)?facebook\.com\//.test(u) ? u : null;
+}
+const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+// Turn raw scraper items into listings, hiding ones that don't match this car.
+function toListings(items, c) {
+  const sp = +settings.spread, key = norm((c.model || '').split(/\s+/)[0]);
+  const seen = new Set();
+  const out = items.map(it => {
+    const p = num(it.price) ?? num(it.listing_price?.amount);
+    const t = String(it.marketplace_listing_title || it.custom_title || it.title || '').slice(0, 140);
+    return { p: p && Math.round(p), t, mi: milesOf(it), u: itemUrl(it), id: it.id };
+  }).filter(l => l.p && !(l.id && seen.has(l.id)) && (l.id ? seen.add(l.id) : true));
+  const twins = new Set();                                       // same car reposted: same price + same miles (or title)
+  for (const l of out) {
+    const y = l.t.match(/\b(19[5-9]\d|20[0-4]\d)\b/);
+    const twin = `${l.p}|${l.mi ?? norm(l.t)}`;
+    if (twins.has(twin)) { l.x = 'duplicate'; continue; }
+    twins.add(twin);
+    if (l.p < 1000) l.x = 'too low';
+    else if (key && !norm(l.t).includes(key)) l.x = 'other model';
+    else if (c.year && y && Math.abs(+y[1] - c.year) > sp) l.x = 'other year';
+  }
+  const med = stats(out.filter(l => !l.x).map(l => l.p))?.med;
+  if (med) for (const l of out) if (!l.x && (l.p < med * .4 || l.p > med * 2.5)) l.x = 'outlier';
+  return out;
+}
+
+// ---------- Apify ----------
+async function apify(path, opt = {}) {
+  return fetch('https://api.apify.com/v2/' + path, { ...opt, headers: { ...(opt.headers || {}), Authorization: 'Bearer ' + settings.token.trim() } });
+}
+async function scrape(c) {
+  const per = +settings.per || 30, a = actor(), input = a.input(c, per);
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 200000);
+  try {
+    // run-sync: starts the run, waits for it, and returns the listings in one request (no polling)
+    const r = await apify(`acts/${a.id}/run-sync-get-dataset-items?timeout=180&maxItems=${per}&maxTotalChargeUsd=${(costPer() * 2).toFixed(2)}`,
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input), signal: ctl.signal });
+    if (r.status === 401) throw new Error('Apify key rejected. Check Settings');
+    if (r.status === 402 || r.status === 403) throw new Error('Out of Apify credit or plan limit');
+    if (r.status === 408) throw new Error('Facebook was slow. Try again');
+    if (!r.ok) throw new Error('Apify error ' + r.status);
+    const items = await r.json();
+    if (!Array.isArray(items)) throw new Error('Unexpected reply from Apify');
+    return items;
+  } catch (e) {
+    throw e.name === 'AbortError' ? new Error('Timed out. Try again') : e.name === 'TypeError' ? new Error('No connection') : e;
+  } finally { clearTimeout(t); }
+}
+
+// ---------- pull queue (3 at a time) ----------
+const queue = []; let active = 0; const batch = { total: 0, done: 0 };
+function canPull() {
+  if (!settings.token.trim()) { toast('Add your Apify key in Settings'); $('setCard').open = true; return false; }
+  if (!cityslug()) { toast('Set your Marketplace city in Settings'); $('setCard').open = true; return false; }
+  return true;
+}
+function enqueue(ids, quiet) {
+  if (!canPull()) return;
+  for (const id of ids) {
+    const c = cars[id]; if (!c || queue.includes(id) || c.fetch?.s === 'run') continue;
+    queue.push(id); c.fetch = { s: 'queued' }; batch.total++;
+  }
+  saveAll(); renderCurrent(); pump();
+}
+function pump() {
+  while (active < CONCURRENCY && queue.length) {
+    const id = queue.shift(); active++;
+    pull(id).finally(() => { active--; batch.done++; if (!active && !queue.length) { batch.total = batch.done = 0; } renderBatch(); pump(); });
+  }
+  renderBatch();
+}
+async function pull(id) {
+  const c = cars[id]; if (!c) return;
+  c.fetch = { s: 'run', start: Date.now() }; saveAll(); if (current?.id === id) renderCurrent();
+  try {
+    const items = await scrape(c);
+    if (!cars[id]) return;
+    const got = toListings(items, c);
+    c.listings = [...c.listings.filter(l => l.m), ...got];
+    c.fetch = { s: 'done', at: Date.now(), n: got.length };
+    if (!got.length) c.fetch = { s: 'err', msg: 'No Marketplace listings found for this search' };
+  } catch (e) {
+    if (cars[id]) c.fetch = { s: 'err', msg: e.message };
+  }
+  if (cars[id]) touch(c);
+  if (current?.id === id) { renderCurrent(); if (c.fetch.s === 'done') navigator.vibrate?.([40, 60, 40]); }
+}
+function renderBatch() {
+  const on = batch.total > 1;
+  $('batch').classList.toggle('hide', !on); if (!on) return;
+  $('batchTxt').textContent = `Pulling prices: ${batch.done} of ${batch.total} cars done`;
+  $('batchBar').style.width = (batch.done / batch.total * 100) + '%';
+}
+
+// ---------- stats ----------
+function stats(a) {
+  if (!a.length) return null;
+  const s = [...a].sort((x, y) => x - y), h = s.length >> 1;
+  return { lo: s[0], hi: s[s.length - 1], med: s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2 };
+}
+const live = c => c.listings.filter(l => !l.x);
+const suggest = med => Math.max(0, med * (1 - (+settings.margin || 0) / 100) - (+settings.fees || 0));
+function parsePrices(s) {
+  return s.split(/[\s;/|]+/).map(t => {
+    t = t.toLowerCase().replace(/[$,]/g, '');
+    const k = t.endsWith('k'); const n = parseFloat(k ? t.slice(0, -1) : t);
+    return isNaN(n) ? null : Math.round(k ? n * 1000 : n < 1000 && t.includes('.') ? n * 1000 : n);
+  }).filter(n => n && n >= 300 && n < 2e6);
+}
+
+// ---------- rendering ----------
+const title = c => [c.year, c.make, c.model, c.trim].filter(Boolean).join(' ') || 'Unknown vehicle';
+let tick = null;
+function renderStatus(c) {
+  const f = c.fetch, el = $('fStatus');
+  clearInterval(tick); el.className = 'status';
+  if (!f || f.s === 'done') {
+    el.classList.toggle('hide', !(f?.s === 'done'));
+    if (f?.s === 'done') el.innerHTML = `<span>${esc(f.n)} listings pulled ${esc(ago(f.at))}${live(c).length ? '' : '. None match this car. Tap a crossed-out price to include it'}</span>`;
+    $('pullBtn').textContent = f ? 'Refresh' : 'Pull prices'; $('pullBtn').disabled = false; return;
+  }
+  $('pullBtn').disabled = f.s !== 'err'; $('pullBtn').textContent = f.s === 'err' ? 'Try again' : 'Pulling…';
+  if (f.s === 'err') { el.classList.add('err'); el.textContent = f.msg; return; }
+  const draw = () => { el.innerHTML = `<span class="spin"></span><span>${f.s === 'queued' ? 'Waiting in line…' : `Pulling Marketplace prices… ${Math.round((Date.now() - f.start) / 1000)}s`}</span>`; };
+  draw(); if (f.s === 'run') tick = setInterval(draw, 1000);
+}
+function ago(t) { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; }
+
+function renderCurrent() {
+  const c = current; $('cur').classList.toggle('hide', !c); if (!c) { clearInterval(tick); return; }
+  $('vTitle').textContent = title(c);
+  $('vSub').textContent = [c.vin, c.lot && 'Lot ' + c.lot, c.miles && (+c.miles).toLocaleString('en-US') + ' mi'].filter(Boolean).join(' · ');
+  $('vTags').innerHTML = (c.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join('') + (c.offline ? '<span class="tag">Offline decode. Check the model</span>' : '');
+  $('fbLink').href = fbUrl(c);
+  renderStatus(c);
+
+  const sorted = c.listings.map((l, i) => ({ ...l, i })).sort((a, b) => a.p - b.p);
+  $('chips').innerHTML = sorted.map(l => `<button type="button" class="chip${l.x ? ' x' : ''}${l.m ? ' m' : ''}" data-i="${l.i}" title="${l.m ? 'Tap to remove' : l.x ? 'Hidden: ' + esc(l.x) + '. Tap to include' : 'Tap to hide'}">${money(l.p)}${l.mi ? ' · ' + kmi(l.mi) : ''}</button>`).join('');
+  const web = sorted.filter(l => !l.m);
+  $('lstWrap').classList.toggle('hide', !web.length);
+  $('lstSum').textContent = `See ${web.length} listings`;
+  $('lst').innerHTML = web.map(l => `<li><a ${l.u ? `href="${esc(l.u)}" target="_blank" rel="noopener"` : ''} class="${l.x ? 'x' : ''}">${esc(l.t || 'Listing')}${l.mi ? ' · ' + kmi(l.mi) : ''}${l.x ? ' (' + esc(l.x) + ')' : ''}</a><b>${money(l.p)}</b></li>`).join('');
+
+  const on = live(c), st = stats(on.map(l => l.p)); $('stats').classList.toggle('hide', !st);
+  if (st) {
+    $('sLo').textContent = money(st.lo); $('sMed').textContent = money(st.med); $('sHi').textContent = money(st.hi);
+    const span = st.hi - st.lo || 1, pos = v => ((v - st.lo) / span * 100).toFixed(1) + '%';
+    $('scale').innerHTML = on.map(l => `<i style="left:${pos(l.p)}"></i>`).join('') + `<i class="m" style="left:${pos(st.med)}"></i>`;
+    $('sMax').textContent = money(suggest(st.med));
+    const hidden = c.listings.length - on.length, mm = stats(on.map(l => l.mi).filter(Boolean));
+    $('maxNote').textContent = `From ${on.length} Marketplace listing${on.length > 1 ? 's' : ''}${hidden ? ` (${hidden} hidden)` : ''}${mm ? ' · median ' + kmi(Math.round(mm.med)) : ''} · minus ${settings.margin}% and ${money(+settings.fees)} fees`;
+  }
+  $('myMax').value = c.myMax || ''; $('notes').value = c.notes || '';
+  document.querySelectorAll('.verdict button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === c.verdict)));
+  const left = Math.max(0, Math.ceil((c.added + WEEK - Date.now()) / 864e5));
+  $('expires').textContent = `Saved on this phone. Clears in ${left} day${left === 1 ? '' : 's'}.`;
+}
+function renderList() {
+  const all = Object.values(cars).sort((a, b) => (a.lot && b.lot && !isNaN(a.lot) && !isNaN(b.lot)) ? a.lot - b.lot : b.updated - a.updated);
+  const f = $('filter').value.trim().toLowerCase();
+  const shown = f ? all.filter(c => [title(c), c.vin, c.lot, c.notes].join(' ').toLowerCase().includes(f)) : all;
+  $('count').textContent = `${all.length} saved`;
+  $('empty').classList.toggle('hide', all.length > 0);
+  $('filter').classList.toggle('hide', all.length < 6);
+  $('list').innerHTML = shown.map(c => {
+    const st = stats(live(c).map(l => l.p)), s = c.fetch?.s;
+    const right = st ? money(st.med) : s === 'run' ? 'pulling…' : s === 'queued' ? 'queued' : s === 'err' ? 'error' : s === 'done' ? 'no match' : '—';
+    return `<li data-id="${esc(c.id)}"><span class="dot ${esc(c.verdict || '')}"></span>
+      <span class="t"><b>${esc(title(c))}</b><span>${esc([c.lot && 'Lot ' + c.lot, c.vin ? '…' + c.vin.slice(-6) : 'typed'].filter(Boolean).join(' · '))}</span></span>
+      <span class="p">${esc(right)}<span>${c.myMax ? 'max ' + money(+c.myMax) : st ? 'bid ≤ ' + money(suggest(st.med)) : ''}</span></span></li>`;
+  }).join('');
+}
+let tt; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2200); }
+function showErr(m) { $('err').textContent = m; $('err').classList.toggle('hide', !m); }
+const show = c => { current = c; renderCurrent(); $('cur').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); };
+
+// ---------- lookup ----------
+async function lookup(raw, fromScan) {
+  showErr('');
+  const s = String(raw).trim(); if (!s) return;
+  const typedVin = s.toUpperCase().replace(/\s/g, '');
+  const vin = fromScan ? cleanScan(s) : (vinOk(typedVin) ? typedVin : null);
+  if (fromScan && !vin) { showErr('That barcode is not a VIN. Try the other label, or type it.'); return; }
+  const lot = $('lot').value.trim(), miles = +$('miles').value.replace(/\D/g, '') || null;
+  const id = vin || 'T:' + s.toLowerCase().replace(/\s+/g, ' ');
+  $('q').value = ''; $('lot').value = ''; $('miles').value = '';
+  let c = cars[id];
+  if (c) {                                           // seen this week (or on the run list): instant
+    if (lot) c.lot = lot; if (miles) c.miles = miles;
+    touch(c); show(c);
+    toast(live(c).length ? 'Prices ready' : 'Already saved');
+  } else {
+    if (vin && !checkDigitOk(vin)) toast('Check digit off. Double-check the VIN');
+    current = null; $('cur').classList.remove('hide'); $('vTitle').textContent = 'Decoding…'; $('vSub').textContent = ''; $('vTags').innerHTML = '';
+    const info = vin ? await decodeVin(vin) : parseTyped(s);
+    c = cars[id] = newCar(id, vin, info, lot, miles);
+    touch(c); show(c);
+  }
+  if (settings.auto === '1' && !c.fetch && !live(c).length && settings.token.trim()) enqueue([id]);
+}
+
+// ---------- run list ----------
+let pending = [];
+function parseRunList(text) {
+  const out = [], seen = new Set();
+  for (const line of text.split(/\r?\n/)) {
+    const up = line.toUpperCase();
+    const vm = up.match(/(?<![A-Z0-9])[A-HJ-NPR-Z0-9]{17}(?![A-Z0-9])/); if (!vm) continue;
+    const vin = vm[0]; if (seen.has(vin)) continue; seen.add(vin);
+    const before = up.slice(0, vm.index).match(/\b\d{1,5}\b/);
+    out.push({ vin, lot: before ? before[0] : '' });
+  }
+  return out;
+}
+$('rlFile').onchange = async e => { const f = e.target.files[0]; if (f) { $('rlText').value = await f.text(); $('rlCheck').click(); } };
+$('rlCheck').onclick = () => {
+  pending = parseRunList($('rlText').value);
+  for (const p of pending) if (cars[p.vin] && p.lot) cars[p.vin].lot = p.lot;
+  saveAll();
+  const fresh = pending.filter(p => !cars[p.vin] || !live(cars[p.vin]).length);
+  $('rlGoRow').classList.toggle('hide', !fresh.length);
+  if (!pending.length) { $('rlInfo').textContent = 'No VINs found. Each line needs a 17-character VIN.'; return; }
+  const have = pending.length - fresh.length;
+  $('rlInfo').textContent = `Found ${pending.length} VIN${pending.length > 1 ? 's' : ''}${have ? `, ${have} already priced` : ''}.` +
+    (fresh.length ? ` Pulling ${fresh.length} costs about ${money0(fresh.length * costPer())} of Apify credit and takes roughly ${Math.max(1, Math.ceil(fresh.length / CONCURRENCY * 0.75))} min.` : '');
+  $('rlGo').textContent = `Add ${fresh.length} car${fresh.length > 1 ? 's' : ''} and pull prices`;
+  pending = fresh;
+};
+const money0 = n => '$' + n.toFixed(2);
+$('rlGo').onclick = async () => {
+  if (!canPull()) return;
+  const list = pending; pending = []; $('rlGoRow').classList.add('hide');
+  $('rlInfo').textContent = `Decoding ${list.length} VINs…`;
+  const ids = [];
+  for (let i = 0; i < list.length; i += 5) {                      // decode 5 at a time
+    await Promise.all(list.slice(i, i + 5).map(async ({ vin, lot }) => {
+      if (!cars[vin]) cars[vin] = newCar(vin, vin, await decodeVin(vin), lot, null);
+      else if (lot) cars[vin].lot = lot;
+      ids.push(vin);
+    }));
+    $('rlInfo').textContent = `Decoding VINs… ${Math.min(i + 5, list.length)} of ${list.length}`;
+  }
+  saveAll();
+  $('rlInfo').textContent = `Added ${ids.length} cars. Pulling prices. You can close this section; progress shows under Saved this week. Keep the app open until it finishes.`;
+  enqueue(ids);
+};
+
+// ---------- scanner ----------
+let scanner = null, torchOn = false;
+function makeScanner() {
+  const F = Html5QrcodeSupportedFormats;
+  return new Html5Qrcode('reader', { verbose: false, formatsToSupport: [F.CODE_39, F.CODE_128, F.DATA_MATRIX, F.QR_CODE, F.PDF_417],
+    experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
+}
+async function openScan() {
+  if (typeof Html5Qrcode === 'undefined') { showErr('Scanner could not load (no signal?). Type the VIN instead.'); return; }
+  $('scan').classList.remove('hide');
+  scanner = scanner || makeScanner();
+  try {
+    await scanner.start({ facingMode: 'environment' },
+      { fps: 15, qrbox: (w, h) => ({ width: Math.floor(w * .92), height: Math.max(80, Math.floor(h * .3)) }) },
+      txt => { const v = cleanScan(txt); if (v) { navigator.vibrate?.(60); closeScan().then(() => lookup(v, true)); } }, () => {});
+  } catch { await closeScan(); showErr('Camera unavailable. Allow camera access, use a photo, or type the VIN.'); }
+}
+async function closeScan() {
+  $('scan').classList.add('hide'); torchOn = false;
+  try { if (scanner?.isScanning) await scanner.stop(); } catch {}
+}
+$('scanBtn').onclick = openScan;
+$('cancel').onclick = closeScan;
+$('torch').onclick = async () => {
+  try { torchOn = !torchOn; await scanner.applyVideoConstraints({ advanced: [{ torch: torchOn }] }); }
+  catch { torchOn = false; toast('No light on this camera'); }
+};
+$('photoBtn').onclick = () => $('photo').click();
+$('photo').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  await closeScan();
+  try { lookup(await makeScanner().scanFile(f, false), true); }
+  catch { showErr('No barcode found in that photo. Get closer and keep it sharp.'); }
+};
+
+// ---------- events ----------
+$('form').onsubmit = e => { e.preventDefault(); lookup($('q').value, false); };
+$('pullBtn').onclick = () => { if (current) enqueue([current.id]); };
+$('pform').onsubmit = e => {
+  e.preventDefault(); if (!current) return;
+  const add = parsePrices($('pin').value); if (!add.length) return;
+  current.listings.push(...add.map(p => ({ p, m: 1 }))); $('pin').value = ''; touch(current); renderCurrent();
+};
+$('chips').onclick = e => {
+  const b = e.target.closest('.chip'); if (!b || !current) return;
+  const l = current.listings[+b.dataset.i];
+  if (l.m) current.listings.splice(+b.dataset.i, 1); else l.x = l.x ? '' : 'hidden by you';
+  touch(current); renderCurrent();
+};
+$('myMax').oninput = () => { if (current) { current.myMax = $('myMax').value.replace(/\D/g, ''); touch(current); } };
+$('notes').oninput = () => { if (current) { current.notes = $('notes').value; touch(current); } };
+document.querySelector('.verdict').onclick = e => {
+  const b = e.target.closest('button'); if (!b || !current) return;
+  current.verdict = current.verdict === b.dataset.v ? '' : b.dataset.v; touch(current); renderCurrent();
+};
+$('list').onclick = e => { const li = e.target.closest('li'); if (li && cars[li.dataset.id]) show(cars[li.dataset.id]); };
+$('filter').oninput = renderList;
+let armed = false;
+$('clearAll').onclick = () => {
+  if (!armed) { armed = true; $('clearAll').textContent = 'Tap again to delete everything'; setTimeout(() => { armed = false; $('clearAll').textContent = 'Clear all saved cars'; }, 3000); return; }
+  queue.length = 0; cars = {}; current = null; save(KEY, cars); renderList(); renderCurrent(); armed = false; $('clearAll').textContent = 'Clear all saved cars'; toast('Cleared');
+};
+$('testKey').onclick = async () => {
+  if (!settings.token.trim()) { $('keyInfo').textContent = 'Paste your key first.'; return; }
+  $('keyInfo').textContent = 'Checking…';
+  try {
+    const r = await apify('users/me'); if (!r.ok) throw new Error(r.status === 401 ? 'Key rejected.' : 'Apify error ' + r.status);
+    const d = (await r.json()).data;
+    $('keyInfo').textContent = `Works. Signed in to Apify as ${d.username}${d.plan?.id ? ' (' + d.plan.id + ' plan)' : ''}.`;
+  } catch (e) { $('keyInfo').textContent = e.message === 'Failed to fetch' ? 'No connection.' : e.message; }
+};
+for (const k of ['token', 'scraper', 'city', 'spread', 'per', 'auto', 'margin', 'fees']) {
+  $(k).value = settings[k];
+  $(k).oninput = $(k).onchange = () => { settings[k] = $(k).value; save(SKEY, settings); $('costEach').textContent = money0(costPer()); if (current) renderCurrent(); renderList(); };
+}
+$('costEach').textContent = money0(costPer());
+
+// ---------- start ----------
+const gone = purge();
+save(KEY, cars); renderList(); renderCurrent();
+if (gone) toast(`${gone} car${gone > 1 ? 's' : ''} older than a week cleared`);
+setInterval(() => { if (purge()) { if (current && !cars[current.id]) current = null; renderList(); renderCurrent(); } }, 60 * 60 * 1000);
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+}

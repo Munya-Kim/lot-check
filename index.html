@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ff4f00">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Lot Check</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+/* VOICE: a fast, blunt tool for a loud auction lane, one thumb, bright sun.
+   IDEA: a precision instrument / dealer's clipboard: scan, read the number, decide.
+   PICTURE: the live price readout (low / median / high scale) is the hero.
+   COLOUR and TYPE: aluminium, black, one orange pointer; system sans, tabular numbers.
+   LAYOUT: one column, big targets, scanner fills the screen. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1e2023);--ink:light-dark(#111,#f1f2f4);
+  --mute:light-dark(#5b5f66,#9aa0a8);--line:light-dark(#cfd2d6,#33363b);--acc:#ff4f00;--acc-ink:#fff;
+  --ok:light-dark(#0a7a3c,#46d27f);--warn:light-dark(#a15c00,#ffb347);--bad:light-dark(#b3261e,#ff6b5f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(24px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+.wrap{max-width:640px;margin:0 auto;padding:12px 16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0 10px}
+h1{font-size:22px;margin:0;letter-spacing:-.01em}h1 b{color:var(--acc)}
+h2{font-size:15px;margin:0 0 8px;color:var(--mute);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 12px}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+input,select,textarea{width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+textarea{min-height:120px;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:14px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+button{min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 14px;cursor:pointer;font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+.primary{background:var(--acc);color:var(--acc-ink);border:0}
+.big{width:100%;min-height:72px;font-size:21px;background:var(--acc);color:var(--acc-ink);border:0;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:12px}
+.row{display:flex;gap:8px;margin-top:10px}.row>input{flex:1}.row>button{flex:none}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:10px}
+label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
+.veh{font-size:24px;font-weight:750;line-height:1.15;margin:0}
+.sub{color:var(--mute);font-size:14px;margin:4px 0 0}
+.tag{display:inline-block;font-size:13px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mute);margin:8px 6px 0 0}
+.links{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:12px}
+.links a{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:12px;text-decoration:none;font-weight:700;text-align:center;padding:0 10px}
+.fb{background:#1877f2;color:#fff}
+.status{display:flex;align-items:center;gap:10px;margin-top:12px;padding:12px;border-radius:12px;background:var(--bg);font-weight:600}
+.status.err{color:var(--bad)}
+.spin{width:18px;height:18px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--acc);animation:sp 1s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+.readout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;margin-top:12px}
+.readout div{padding:6px 0}.readout small{display:block;font-size:13px;color:var(--mute)}
+.readout b{font-size:clamp(20px,6vw,28px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.readout .mid b{color:var(--acc);font-size:clamp(26px,8vw,36px)}
+.scale{position:relative;height:10px;border-radius:5px;background:var(--bg);border:1px solid var(--line);margin:6px 0 2px}
+.scale i{position:absolute;top:-5px;width:4px;height:18px;border-radius:2px;background:var(--ink);transform:translateX(-2px)}
+.scale i.m{background:var(--acc);width:6px;transform:translateX(-3px)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font-variant-numeric:tabular-nums;min-height:36px;padding:0 10px;font-weight:600;font-size:14px}
+.chip.x{text-decoration:line-through;color:var(--mute);font-weight:400}
+.chip.m{border-style:dashed}
+.maxbid{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:12px;padding:12px;border-radius:12px;background:var(--bg)}
+.maxbid b{font-size:clamp(24px,7vw,32px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.verdict{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.verdict button[aria-pressed=true][data-v=buy]{background:var(--ok);color:#fff;border-color:transparent}
+.verdict button[aria-pressed=true][data-v=maybe]{background:var(--warn);color:#fff;border-color:transparent}
+.verdict button[aria-pressed=true][data-v=pass]{background:var(--bad);color:#fff;border-color:transparent}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.list li:first-child{border-top:0}
+.list .t{flex:1}.list .t b{display:block;line-height:1.2}.list .t span{font-size:13px;color:var(--mute)}
+.list .p{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.list .p span{display:block;font-size:13px;color:var(--mute)}
+.lst{list-style:none;margin:8px 0 0;padding:0;font-size:14px}
+.lst li{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.lst a{flex:1;color:inherit}.lst b{font-variant-numeric:tabular-nums;white-space:nowrap}.lst .x{color:var(--mute);text-decoration:line-through}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--line);flex:none}
+.dot.buy{background:var(--ok)}.dot.maybe{background:var(--warn)}.dot.pass{background:var(--bad)}
+.bar{height:8px;border-radius:4px;background:var(--bg);overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;background:var(--acc);width:0}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.err{color:var(--bad);font-size:14px;margin:8px 0 0}
+.hide{display:none!important}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+#scan{position:fixed;inset:0;background:#000;z-index:10;display:flex;flex-direction:column}
+#reader{flex:1;overflow:hidden}#reader video{width:100%!important;height:100%!important;object-fit:cover}
+#scan .sbar{display:flex;gap:8px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#000}
+#scan .sbar button{flex:1;background:#222;color:#fff;border-color:#444}
+#scan .hint{color:#fff;text-align:center;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;font-size:15px;background:#000}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+#toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}.spin{animation-duration:3s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Lot<b>Check</b></h1><span class="tag" id="count" style="margin:0">0 saved</span></header>
+
+  <section class="card">
+    <button class="big" id="scanBtn" type="button">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M16 8v8"/></svg>
+      Scan VIN barcode
+    </button>
+    <form id="form" class="row" autocomplete="off">
+      <input id="q" placeholder="VIN or 2019 Ford F-150 XLT" autocapitalize="characters" enterkeyhint="search" aria-label="VIN or vehicle">
+      <button type="submit">Go</button>
+    </form>
+    <div class="grid2">
+      <div><label for="lot">Lot / run #</label><input id="lot" inputmode="numeric" placeholder="optional"></div>
+      <div><label for="miles">Miles</label><input id="miles" inputmode="numeric" placeholder="optional"></div>
+    </div>
+    <p class="err hide" id="err"></p>
+  </section>
+
+  <section class="card hide" id="cur">
+    <p class="veh" id="vTitle"></p>
+    <p class="sub" id="vSub"></p>
+    <div id="vTags"></div>
+
+    <div class="status hide" id="fStatus"></div>
+
+    <div id="stats" class="hide">
+      <div class="readout">
+        <div><small>Low</small><b id="sLo"></b></div>
+        <div class="mid"><small>Median</small><b id="sMed"></b></div>
+        <div><small>High</small><b id="sHi"></b></div>
+      </div>
+      <div class="scale" id="scale"></div>
+      <div class="maxbid"><span>Bid up to</span><b id="sMax"></b></div>
+      <p class="note" id="maxNote"></p>
+    </div>
+
+    <div class="chips" id="chips"></div>
+    <details id="lstWrap" class="hide"><summary id="lstSum">See listings</summary><ul class="lst" id="lst"></ul></details>
+
+    <div class="links">
+      <a class="fb" id="fbLink" target="_blank" rel="noopener">Open in Facebook Marketplace</a>
+      <button type="button" id="pullBtn">Pull prices</button>
+    </div>
+    <form id="pform" class="row" autocomplete="off">
+      <input id="pin" inputmode="text" placeholder="Add a price by hand: 18500 21k" enterkeyhint="done" aria-label="Add prices by hand">
+      <button type="submit">Add</button>
+    </form>
+
+    <div class="grid2">
+      <div><label for="myMax">My max bid</label><input id="myMax" inputmode="numeric" placeholder="$"></div>
+      <div><label for="notes">Notes</label><input id="notes" placeholder="dent, tires…"></div>
+    </div>
+    <div class="verdict" role="group" aria-label="Decision">
+      <button type="button" data-v="buy" aria-pressed="false">Buy</button>
+      <button type="button" data-v="maybe" aria-pressed="false">Maybe</button>
+      <button type="button" data-v="pass" aria-pressed="false">Pass</button>
+    </div>
+    <p class="note" id="expires"></p>
+  </section>
+
+  <section class="card">
+    <h2>Saved this week</h2>
+    <div id="batch" class="hide"><p class="note" id="batchTxt" style="margin:0"></p><div class="bar"><i id="batchBar"></i></div></div>
+    <input id="filter" placeholder="Filter by lot, VIN, make…" aria-label="Filter saved cars" class="hide" style="margin:8px 0">
+    <ul class="list" id="list"></ul>
+    <p class="note" id="empty">Nothing yet. Scan a car, type a VIN, or load the run list below. Cars clear themselves 7 days after you add them.</p>
+  </section>
+
+  <details class="card" id="rlCard">
+    <summary>Load run list (night before)</summary>
+    <p class="note" style="margin-top:0">Paste the auction's run list or pick its CSV. Each line needs a VIN; a lot number before it is picked up too. Prices are pulled for every car and saved for the week, so scans at the auction are instant.</p>
+    <textarea id="rlText" placeholder="101  1HGCM82633A004352&#10;102  1FTFW1E50JFA12345"></textarea>
+    <div class="row"><input type="file" id="rlFile" accept=".csv,.txt,text/csv,text/plain" aria-label="Run list file"></div>
+    <div class="row"><button type="button" id="rlCheck">Check list</button></div>
+    <p class="note" id="rlInfo"></p>
+    <div class="row hide" id="rlGoRow"><button type="button" class="primary" id="rlGo" style="flex:1"></button></div>
+  </details>
+
+  <details class="card" id="setCard">
+    <summary>Settings</summary>
+    <label for="token" style="margin-top:6px">Apify API key</label>
+    <div class="row" style="margin-top:0"><input id="token" type="password" placeholder="apify_api_…" autocomplete="off" spellcheck="false"><button type="button" id="testKey">Test</button></div>
+    <p class="note" id="keyInfo">Get it from Apify Console → Settings → API &amp; Integrations. It stays on this phone only.</p>
+    <label for="scraper" style="margin-top:10px">Scraper</label>
+    <select id="scraper">
+      <option value="apify">Apify official (about $0.19 per car)</option>
+      <option value="memo23">memo23 (cheaper, about $0.05 per car)</option>
+    </select>
+    <div class="grid2">
+      <div><label for="city">Marketplace city</label><input id="city" placeholder="e.g. houston"></div>
+      <div><label for="spread">Model years</label>
+        <select id="spread"><option value="0">Exact year</option><option value="1">± 1 year</option><option value="2">± 2 years</option></select></div>
+      <div><label for="per">Listings per car</label>
+        <select id="per"><option>20</option><option>30</option><option>50</option></select></div>
+      <div><label for="auto">On scan</label>
+        <select id="auto"><option value="1">Pull prices</option><option value="0">Don't pull</option></select></div>
+      <div><label for="margin">Target margin %</label><input id="margin" inputmode="decimal"></div>
+      <div><label for="fees">Fees + recon $</label><input id="fees" inputmode="numeric"></div>
+    </div>
+    <p class="note">City is the word in your Marketplace address, e.g. facebook.com/marketplace/<b>houston</b>. Each pull costs about <span id="costEach">$0.05</span> of Apify credit. Bid up to = median Marketplace asking price × (1 − margin) − fees: a guide, not a valuation.</p>
+    <div class="row"><button type="button" id="clearAll">Clear all saved cars</button></div>
+  </details>
+</div>
+
+<div id="scan" class="hide" role="dialog" aria-label="Barcode scanner">
+  <div class="hint">Point at the VIN barcode on the door jamb or windshield</div>
+  <div id="reader"></div>
+  <div class="sbar">
+    <button type="button" id="torch">Light</button>
+    <button type="button" id="photoBtn">Use photo</button>
+    <button type="button" id="cancel">Cancel</button>
+  </div>
+  <input type="file" id="photo" accept="image/*" capture="environment" class="hide">
+</div>
+<div id="toast" role="status"></div>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
