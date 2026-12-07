@@ -220,6 +220,30 @@ function stats(a) {
 }
 const live = c => c.listings.filter(l => !l.x);
 const suggest = med => Math.max(0, med * (1 - (+settings.margin || 0) / 100) - (+settings.fees || 0));
+// Mileage: fit asking price against miles, then move every counted listing to this car's miles.
+const MI_OK = m => m >= 500 && m < 500000;
+function value(c) {
+  const on = live(c), st = stats(on.map(l => l.p)); if (!st) return null;
+  const pts = on.filter(l => MI_OK(l.mi));
+  const v = { ...st, n: on.length, pts, base: st.med, how: 'median', slope: null, adj: null, near: null };
+  if (pts.length >= 5) {
+    const mx = pts.reduce((s, l) => s + l.mi, 0) / pts.length, my = pts.reduce((s, l) => s + l.p, 0) / pts.length;
+    let sxy = 0, sxx = 0; for (const l of pts) { sxy += (l.mi - mx) * (l.p - my); sxx += (l.mi - mx) ** 2; }
+    const ms = pts.map(l => l.mi), spread = Math.max(...ms) - Math.min(...ms);
+    if (sxx && spread >= 20000 && sxy < 0) v.slope = Math.max(-0.3, sxy / sxx);   // $ per mile, capped at 30¢
+    v.a = my - (v.slope ?? 0) * mx;
+  }
+  const cm = +c.miles;
+  if (MI_OK(cm)) {
+    const near = pts.filter(l => Math.abs(l.mi - cm) <= 25000);
+    v.near = { n: near.length, med: near.length ? stats(near.map(l => l.p)).med : null };
+    if (v.slope != null) {
+      v.adj = Math.round(Math.max(st.med * .25, stats(pts.map(l => l.p + v.slope * (cm - l.mi))).med) / 50) * 50;
+      v.base = v.adj; v.how = 'miles';
+    } else if (near.length >= 3) { v.base = v.near.med; v.how = 'near'; }
+  }
+  return v;
+}
 function parsePrices(s) {
   return s.split(/[\s;/|]+/).map(t => {
     t = t.toLowerCase().replace(/[$,]/g, '');
@@ -261,19 +285,55 @@ function renderCurrent() {
   $('lstSum').textContent = `See ${web.length} listings`;
   $('lst').innerHTML = web.map(l => `<li><a ${l.u ? `href="${esc(l.u)}" target="_blank" rel="noopener"` : ''} class="${l.x ? 'x' : ''}">${esc(l.t || 'Listing')}${l.mi ? ' · ' + kmi(l.mi) : ''}${l.x ? ' (' + esc(l.x) + ')' : ''}</a><b>${money(l.p)}</b></li>`).join('');
 
-  const on = live(c), st = stats(on.map(l => l.p)); $('stats').classList.toggle('hide', !st);
-  if (st) {
-    $('sLo').textContent = money(st.lo); $('sMed').textContent = money(st.med); $('sHi').textContent = money(st.hi);
-    const span = st.hi - st.lo || 1, pos = v => ((v - st.lo) / span * 100).toFixed(1) + '%';
-    $('scale').innerHTML = on.map(l => `<i style="left:${pos(l.p)}"></i>`).join('') + `<i class="m" style="left:${pos(st.med)}"></i>`;
-    $('sMax').textContent = money(suggest(st.med));
-    const hidden = c.listings.length - on.length, mm = stats(on.map(l => l.mi).filter(Boolean));
-    $('maxNote').textContent = `From ${on.length} Marketplace listing${on.length > 1 ? 's' : ''}${hidden ? ` (${hidden} hidden)` : ''}${mm ? ' · median ' + kmi(Math.round(mm.med)) : ''} · minus ${settings.margin}% and ${money(+settings.fees)} fees`;
-  }
+  renderStats(c);
   $('myMax').value = c.myMax || ''; $('notes').value = c.notes || '';
   document.querySelectorAll('.verdict button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === c.verdict)));
   const left = Math.max(0, Math.ceil((c.added + WEEK - Date.now()) / 864e5));
   $('expires').textContent = `Saved on this phone. Clears in ${left} day${left === 1 ? '' : 's'}.`;
+}
+function renderStats(c) {
+  const on = live(c), v = value(c); $('stats').classList.toggle('hide', !v); if (!v) return;
+  $('sLo').textContent = money(v.lo); $('sMed').textContent = money(v.med); $('sHi').textContent = money(v.hi);
+  const span = v.hi - v.lo || 1, pos = x => ((x - v.lo) / span * 100).toFixed(1) + '%';
+  $('scale').innerHTML = on.map(l => `<i style="left:${pos(l.p)}"></i>`).join('') + `<i class="m" style="left:${pos(v.med)}"></i>`;
+  if (document.activeElement !== $('cMiles')) $('cMiles').value = c.miles ? (+c.miles).toLocaleString('en-US') : '';
+
+  const cm = +c.miles, mm = stats(v.pts.map(l => l.mi)), per10 = v.slope != null ? Math.round(-v.slope * 10000 / 50) * 50 : null;
+  const lines = [];
+  if (v.how === 'miles') lines.push(`<div>Worth about <b class="big2">${money(v.adj)}</b> at ${kmi(cm)}</div>`);
+  else if (v.how === 'near') lines.push(`<div>Worth about <b class="big2">${money(v.base)}</b>, from ${v.near.n} listings within 25k mi</div>`);
+  if (mm) lines.push(`<p>${v.pts.length} of ${v.n} listings show miles · typical ${kmi(Math.round(mm.med))} (${kmi(mm.lo)}–${kmi(mm.hi)})</p>`);
+  if (per10) lines.push(`<p>Each 10k miles ≈ <b>−${money(per10)}</b> in asking price</p>`);
+  else if (v.pts.length >= 5) lines.push('<p>No clear mileage effect in these listings</p>');
+  if (MI_OK(cm) && mm) lines.push(`<p>This car is ${cm < mm.med ? kmi(Math.round(mm.med - cm)) + ' below' : kmi(Math.round(cm - mm.med)) + ' above'} typical${v.near?.n ? ` · ${v.near.n} within 25k mi, median ${money(v.near.med)}` : ' · none within 25k mi'}</p>`);
+  if (!MI_OK(cm) && v.pts.length >= 3) lines.push('<p>Enter this car\'s miles to adjust the price.</p>');
+  if (!v.pts.length) lines.push('<p>These listings don\'t show miles, so the price can\'t be adjusted.</p>');
+  $('milOut').innerHTML = lines.join('');
+  drawChart(v, cm);
+
+  $('sMax').textContent = money(suggest(v.base));
+  const hidden = c.listings.length - on.length;
+  const basis = v.how === 'miles' ? `the ${kmi(cm)} price` : v.how === 'near' ? 'similar-miles median' : 'median';
+  $('maxNote').textContent = `From ${on.length} Marketplace listing${on.length > 1 ? 's' : ''}${hidden ? ` (${hidden} hidden)` : ''} · ${basis} minus ${settings.margin}% and ${money(+settings.fees)} fees`;
+}
+function drawChart(v, cm) {
+  const svg = $('mChart'), pts = v.pts; svg.classList.toggle('hide', pts.length < 3); if (pts.length < 3) return;
+  const W = 320, H = 150, L = 40, R = 10, T = 8, B = 22;
+  const xs = pts.map(l => l.mi).concat(MI_OK(cm) ? [cm] : []), ys = pts.map(l => l.p).concat(v.adj ? [v.adj] : []);
+  let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const px = (x1 - x0) * .06 || 5000, py = (y1 - y0) * .08 || 500; x0 = Math.max(0, x0 - px); x1 += px; y0 = Math.max(0, y0 - py); y1 += py;
+  const X = m => (L + (m - x0) / (x1 - x0) * (W - L - R)).toFixed(1), Y = p => (H - B - (p - y0) / (y1 - y0) * (H - T - B)).toFixed(1);
+  const k = n => n >= 1000 ? Math.round(n / 1000) + 'k' : String(Math.round(n));
+  let s = `<line class="ax" x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}"/><line class="ax" x1="${L}" y1="${T}" x2="${L}" y2="${H - B}"/>`;
+  s += `<text x="${L - 4}" y="${+Y(y1) + 8}" text-anchor="end">$${k(y1)}</text><text x="${L - 4}" y="${H - B}" text-anchor="end">$${k(y0)}</text>`;
+  s += `<text x="${L}" y="${H - 6}">${k(x0)} mi</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${k(x1)} mi</text>`;
+  if (v.slope != null) { const f = m => v.a + v.slope * m; s += `<line class="tr" x1="${X(x0)}" y1="${Y(f(x0))}" x2="${X(x1)}" y2="${Y(f(x1))}"/>`; }
+  s += pts.map(l => `<circle class="d" cx="${X(l.mi)}" cy="${Y(l.p)}" r="3.5"><title>${money(l.p)} · ${kmi(l.mi)}</title></circle>`).join('');
+  if (MI_OK(cm)) {
+    s += `<line class="car" x1="${X(cm)}" y1="${T}" x2="${X(cm)}" y2="${H - B}"/>`;
+    if (v.adj) s += `<circle class="cd" cx="${X(cm)}" cy="${Y(v.adj)}" r="6"><title>This car: ${money(v.adj)}</title></circle>`;
+  }
+  svg.innerHTML = s;
 }
 function renderList() {
   const all = Object.values(cars).sort((a, b) => (a.lot && b.lot && !isNaN(a.lot) && !isNaN(b.lot)) ? a.lot - b.lot : b.updated - a.updated);
@@ -283,11 +343,11 @@ function renderList() {
   $('empty').classList.toggle('hide', all.length > 0);
   $('filter').classList.toggle('hide', all.length < 6);
   $('list').innerHTML = shown.map(c => {
-    const st = stats(live(c).map(l => l.p)), s = c.fetch?.s;
-    const right = st ? money(st.med) : s === 'run' ? 'pulling…' : s === 'queued' ? 'queued' : s === 'err' ? 'error' : s === 'done' ? 'no match' : '—';
+    const v = value(c), s = c.fetch?.s;
+    const right = v ? money(v.base) : s === 'run' ? 'pulling…' : s === 'queued' ? 'queued' : s === 'err' ? 'error' : s === 'done' ? 'no match' : '—';
     return `<li data-id="${esc(c.id)}"><span class="dot ${esc(c.verdict || '')}"></span>
-      <span class="t"><b>${esc(title(c))}</b><span>${esc([c.lot && 'Lot ' + c.lot, c.vin ? '…' + c.vin.slice(-6) : 'typed'].filter(Boolean).join(' · '))}</span></span>
-      <span class="p">${esc(right)}<span>${c.myMax ? 'max ' + money(+c.myMax) : st ? 'bid ≤ ' + money(suggest(st.med)) : ''}</span></span></li>`;
+      <span class="t"><b>${esc(title(c))}</b><span>${esc([c.lot && 'Lot ' + c.lot, c.miles && kmi(+c.miles), c.vin ? '…' + c.vin.slice(-6) : 'typed'].filter(Boolean).join(' · '))}</span></span>
+      <span class="p">${esc(right)}<span>${c.myMax ? 'max ' + money(+c.myMax) : v ? 'bid ≤ ' + money(suggest(v.base)) : ''}</span></span></li>`;
   }).join('');
 }
 let tt; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2200); }
@@ -328,14 +388,16 @@ function parseRunList(text) {
     const vm = up.match(/(?<![A-Z0-9])[A-HJ-NPR-Z0-9]{17}(?![A-Z0-9])/); if (!vm) continue;
     const vin = vm[0]; if (seen.has(vin)) continue; seen.add(vin);
     const before = up.slice(0, vm.index).match(/\b\d{1,5}\b/);
-    out.push({ vin, lot: before ? before[0] : '' });
+    const after = line.slice(vm.index + 17).match(/\b\d{1,3}(?:,\d{3})+\b|\b\d{1,3}(?:\.\d)?\s?k\b|\b\d{4,6}\b/gi) || [];
+    const mi = after.map(t => /k$/i.test(t) ? parseFloat(t) * 1000 : +t.replace(/,/g, '')).find(n => n >= 500 && n < 500000 && !(n >= 1950 && n <= 2049));
+    out.push({ vin, lot: before ? before[0] : '', miles: mi ? Math.round(mi) : null });
   }
   return out;
 }
 $('rlFile').onchange = async e => { const f = e.target.files[0]; if (f) { $('rlText').value = await f.text(); $('rlCheck').click(); } };
 $('rlCheck').onclick = () => {
   pending = parseRunList($('rlText').value);
-  for (const p of pending) if (cars[p.vin] && p.lot) cars[p.vin].lot = p.lot;
+  for (const p of pending) if (cars[p.vin]) { if (p.lot) cars[p.vin].lot = p.lot; if (p.miles) cars[p.vin].miles = p.miles; }
   saveAll();
   const fresh = pending.filter(p => !cars[p.vin] || !live(cars[p.vin]).length);
   $('rlGoRow').classList.toggle('hide', !fresh.length);
@@ -353,9 +415,9 @@ $('rlGo').onclick = async () => {
   $('rlInfo').textContent = `Decoding ${list.length} VINs…`;
   const ids = [];
   for (let i = 0; i < list.length; i += 5) {                      // decode 5 at a time
-    await Promise.all(list.slice(i, i + 5).map(async ({ vin, lot }) => {
-      if (!cars[vin]) cars[vin] = newCar(vin, vin, await decodeVin(vin), lot, null);
-      else if (lot) cars[vin].lot = lot;
+    await Promise.all(list.slice(i, i + 5).map(async ({ vin, lot, miles }) => {
+      if (!cars[vin]) cars[vin] = newCar(vin, vin, await decodeVin(vin), lot, miles);
+      else { if (lot) cars[vin].lot = lot; if (miles) cars[vin].miles = miles; }
       ids.push(vin);
     }));
     $('rlInfo').textContent = `Decoding VINs… ${Math.min(i + 5, list.length)} of ${list.length}`;
@@ -415,6 +477,12 @@ $('chips').onclick = e => {
   touch(current); renderCurrent();
 };
 $('myMax').oninput = () => { if (current) { current.myMax = $('myMax').value.replace(/\D/g, ''); touch(current); } };
+$('cMiles').oninput = () => {
+  if (!current) return;
+  current.miles = +$('cMiles').value.replace(/\D/g, '') || null; touch(current); renderStats(current);
+  $('vSub').textContent = [current.vin, current.lot && 'Lot ' + current.lot, current.miles && current.miles.toLocaleString('en-US') + ' mi'].filter(Boolean).join(' · ');
+};
+$('cMiles').onblur = () => { if (current) renderStats(current); };
 $('notes').oninput = () => { if (current) { current.notes = $('notes').value; touch(current); } };
 document.querySelector('.verdict').onclick = e => {
   const b = e.target.closest('button'); if (!b || !current) return;

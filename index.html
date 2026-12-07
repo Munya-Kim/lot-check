@@ -56,6 +56,17 @@ label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
 .scale{position:relative;height:10px;border-radius:5px;background:var(--bg);border:1px solid var(--line);margin:6px 0 2px}
 .scale i{position:absolute;top:-5px;width:4px;height:18px;border-radius:2px;background:var(--ink);transform:translateX(-2px)}
 .scale i.m{background:var(--acc);width:6px;transform:translateX(-3px)}
+.mil{margin-top:12px;padding:12px;border-radius:12px;background:var(--bg)}
+.milhead{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px}
+.milhead label{margin:0;font-size:14px;font-weight:600;color:var(--ink)}
+.milhead input{min-height:44px;background:var(--card);font-variant-numeric:tabular-nums}
+.milout{font-size:14px;margin-top:8px}.milout:empty{display:none}
+.milout b{font-variant-numeric:tabular-nums}.milout .big2{font-size:22px;color:var(--acc)}
+.milout p{margin:2px 0;color:var(--mute)}
+.mchart{display:block;width:100%;height:auto;margin-top:8px;color:var(--ink);font:10px system-ui,sans-serif}
+.mchart .ax{stroke:var(--line)}.mchart text{fill:var(--mute)}
+.mchart .d{fill:var(--ink);opacity:.7}.mchart .tr{stroke:var(--mute);stroke-width:1.5;stroke-dasharray:4 3}
+.mchart .car{stroke:var(--acc);stroke-width:2}.mchart .cd{fill:var(--acc);stroke:var(--card);stroke-width:2}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .chip{font-variant-numeric:tabular-nums;min-height:36px;padding:0 10px;font-weight:600;font-size:14px}
 .chip.x{text-decoration:line-through;color:var(--mute);font-weight:400}
@@ -125,6 +136,14 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
         <div><small>High</small><b id="sHi"></b></div>
       </div>
       <div class="scale" id="scale"></div>
+      <div class="mil">
+        <div class="milhead">
+          <label for="cMiles">This car's miles</label>
+          <input id="cMiles" inputmode="numeric" placeholder="e.g. 85000" autocomplete="off">
+        </div>
+        <div id="milOut" class="milout"></div>
+        <svg id="mChart" class="mchart hide" viewBox="0 0 320 150" role="img" aria-label="Asking price against miles"></svg>
+      </div>
       <div class="maxbid"><span>Bid up to</span><b id="sMax"></b></div>
       <p class="note" id="maxNote"></p>
     </div>
@@ -163,8 +182,8 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 
   <details class="card" id="rlCard">
     <summary>Load run list (night before)</summary>
-    <p class="note" style="margin-top:0">Paste the auction's run list or pick its CSV. Each line needs a VIN; a lot number before it is picked up too. Prices are pulled for every car and saved for the week, so scans at the auction are instant.</p>
-    <textarea id="rlText" placeholder="101  1HGCM82633A004352&#10;102  1FTFW1E50JFA12345"></textarea>
+    <p class="note" style="margin-top:0">Paste the auction's run list or pick its CSV. Each line needs a VIN; a lot number before it and the miles after it are picked up too. Prices are pulled for every car and saved for the week, so scans at the auction are instant.</p>
+    <textarea id="rlText" placeholder="101  1HGCM82633A004352  84,200&#10;102  1FTFW1E50JFA12345  112k"></textarea>
     <div class="row"><input type="file" id="rlFile" accept=".csv,.txt,text/csv,text/plain" aria-label="Run list file"></div>
     <div class="row"><button type="button" id="rlCheck">Check list</button></div>
     <p class="note" id="rlInfo"></p>
