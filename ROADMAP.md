@@ -18,15 +18,16 @@ vehicle on Facebook Marketplace**, so they know what to pay. Everything else sup
 - Both modes keep working: Dealer auction (run list, lot #, "Bid up to") and Private seller ("Offer up to").
 
 ## Backlog (top = next)
-1. Show the **average (mean)** next to the median, labelled clearly, so "average price" is literal.
-2. Option to exclude hybrids / other trims automatically (e.g. Camry Hybrid counted in a Camry search).
-3. Separate margin and fees per mode (private buyers have no auction fees).
-4. Search radius setting for Marketplace.
-5. Export saved cars as CSV / share one car's price summary.
-6. Remember price history when a car is refreshed (did prices drop this week?).
-7. Clearer offline / no-key states for first-time users (short setup guide on first open).
+1. Option to exclude hybrids / other trims automatically (e.g. Camry Hybrid counted in a Camry search).
+2. Separate margin and fees per mode (private buyers have no auction fees).
+3. Search radius setting for Marketplace.
+4. Export saved cars as CSV / share one car's price summary.
+5. Remember price history when a car is refreshed (did prices drop this week?).
+6. Clearer offline / no-key states for first-time users (short setup guide on first open).
 
 ## Changelog
+- 2026-12-07 Fix: a shortened or badly pasted Apify key caused a TypeError on phones; the key is now cleaned and checked, with a plain message.
+- 2026-12-07 Average (mean) price shown under Low / Median / High, with a note when a few prices skew it.
 - 2026-12-07 Private seller mode (Settings > Buying from).
 - 2026-12-07 Mileage-adjusted price, price-vs-miles chart, miles from run list.
 - 2026-12-06 Year filter in Marketplace search, duplicate listings collapsed.

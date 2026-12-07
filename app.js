@@ -146,8 +146,18 @@ function toListings(items, c) {
 }
 
 // ---------- Apify ----------
+// A pasted key can carry spaces or invisible characters, and the shortened key Apify shows
+// ("apify_api_39Ak…DR2D") has a "…" that phones refuse to send at all (a TypeError). Catch those first.
+const keyClean = () => settings.token.replace(/[\s​-‍⁠﻿]/g, '');
+function keyProblem() {
+  const k = keyClean();
+  if (!k) return 'Add your Apify key in Settings.';
+  if (/…|\.\.\.|•/.test(k)) return 'That is the shortened key (it has "…" in it). On Apify, click Create a new token and copy the full key from the pop-up.';
+  if (/[^\x21-\x7E]/.test(k)) return 'The key has odd characters in it. Copy it again from Apify.';
+  return '';
+}
 async function apify(path, opt = {}) {
-  return fetch('https://api.apify.com/v2/' + path, { ...opt, headers: { ...(opt.headers || {}), Authorization: 'Bearer ' + settings.token.trim() } });
+  return fetch('https://api.apify.com/v2/' + path, { ...opt, headers: { ...(opt.headers || {}), Authorization: 'Bearer ' + keyClean() } });
 }
 async function scrape(c) {
   const per = +settings.per || 30, a = actor(), input = a.input(c, per);
@@ -164,14 +174,14 @@ async function scrape(c) {
     if (!Array.isArray(items)) throw new Error('Unexpected reply from Apify');
     return items;
   } catch (e) {
-    throw e.name === 'AbortError' ? new Error('Timed out. Try again') : e.name === 'TypeError' ? new Error('No connection') : e;
+    throw e.name === 'AbortError' ? new Error('Timed out. Try again') : e.name === 'TypeError' ? new Error(keyProblem() || 'No connection. Check signal and try again') : e;
   } finally { clearTimeout(t); }
 }
 
 // ---------- pull queue (3 at a time) ----------
 const queue = []; let active = 0; const batch = { total: 0, done: 0 };
 function canPull() {
-  if (!settings.token.trim()) { toast('Add your Apify key in Settings'); $('setCard').open = true; return false; }
+  if (keyProblem()) { toast(keyProblem()); $('keyInfo').textContent = keyProblem(); $('setCard').open = true; return false; }
   if (!cityslug()) { toast('Set your Marketplace city in Settings'); $('setCard').open = true; return false; }
   return true;
 }
@@ -201,7 +211,8 @@ async function pull(id) {
     c.fetch = { s: 'done', at: Date.now(), n: got.length };
     if (!got.length) c.fetch = { s: 'err', msg: 'No Marketplace listings found for this search' };
   } catch (e) {
-    if (cars[id]) c.fetch = { s: 'err', msg: e.message };
+    console.error(e);
+    if (cars[id]) c.fetch = { s: 'err', msg: e instanceof TypeError ? "Couldn't read the listings Apify sent back. Try again" : e.message };
   }
   if (cars[id]) touch(c);
   if (current?.id === id) { renderCurrent(); if (c.fetch.s === 'done') navigator.vibrate?.([40, 60, 40]); }
@@ -217,7 +228,7 @@ function renderBatch() {
 function stats(a) {
   if (!a.length) return null;
   const s = [...a].sort((x, y) => x - y), h = s.length >> 1;
-  return { lo: s[0], hi: s[s.length - 1], med: s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2 };
+  return { lo: s[0], hi: s[s.length - 1], med: s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2, avg: s.reduce((t, x) => t + x, 0) / s.length };
 }
 const live = c => c.listings.filter(l => !l.x);
 const suggest = med => Math.max(0, med * (1 - (+settings.margin || 0) / 100) - (+settings.fees || 0));
@@ -296,7 +307,10 @@ function renderStats(c) {
   const on = live(c), v = value(c); $('stats').classList.toggle('hide', !v); if (!v) return;
   $('sLo').textContent = money(v.lo); $('sMed').textContent = money(v.med); $('sHi').textContent = money(v.hi);
   const span = v.hi - v.lo || 1, pos = x => ((x - v.lo) / span * 100).toFixed(1) + '%';
-  $('scale').innerHTML = on.map(l => `<i style="left:${pos(l.p)}"></i>`).join('') + `<i class="m" style="left:${pos(v.med)}"></i>`;
+  $('scale').innerHTML = on.map(l => `<i style="left:${pos(l.p)}"></i>`).join('') + `<i class="a" style="left:${pos(v.avg)}"></i><i class="m" style="left:${pos(v.med)}"></i>`;
+  const avg = Math.round(v.avg / 50) * 50, gap = (v.avg - v.med) / v.med;
+  $('sAvg').innerHTML = `<span class="sw"></span>Average (mean) <b>${money(avg)}</b> of ${v.n} listing${v.n > 1 ? 's' : ''}` +
+    (v.n >= 4 && Math.abs(gap) >= .08 ? `<p>${gap > 0 ? 'A few high prices pull the average up' : 'A few low prices pull the average down'}. The median is the safer guide.</p>` : '');
   if (document.activeElement !== $('cMiles')) $('cMiles').value = c.miles ? (+c.miles).toLocaleString('en-US') : '';
 
   const cm = +c.miles, mm = stats(v.pts.map(l => l.mi)), per10 = v.slope != null ? Math.round(-v.slope * 10000 / 50) * 50 : null;
@@ -377,7 +391,7 @@ async function lookup(raw, fromScan) {
     c = cars[id] = newCar(id, vin, info, lot, miles);
     touch(c); show(c);
   }
-  if (settings.auto === '1' && !c.fetch && !live(c).length && settings.token.trim()) enqueue([id]);
+  if (settings.auto === '1' && !c.fetch && !live(c).length && !keyProblem()) enqueue([id]);
 }
 
 // ---------- run list ----------
@@ -497,17 +511,18 @@ $('clearAll').onclick = () => {
   queue.length = 0; cars = {}; current = null; save(KEY, cars); renderList(); renderCurrent(); armed = false; $('clearAll').textContent = 'Clear all saved cars'; toast('Cleared');
 };
 $('testKey').onclick = async () => {
-  if (!settings.token.trim()) { $('keyInfo').textContent = 'Paste your key first.'; return; }
+  if (keyProblem()) { $('keyInfo').textContent = keyProblem(); return; }
   $('keyInfo').textContent = 'Checking…';
   try {
     const r = await apify('users/me'); if (!r.ok) throw new Error(r.status === 401 ? 'Key rejected.' : 'Apify error ' + r.status);
     const d = (await r.json()).data;
     $('keyInfo').textContent = `Works. Signed in to Apify as ${d.username}${d.plan?.id ? ' (' + d.plan.id + ' plan)' : ''}.`;
-  } catch (e) { $('keyInfo').textContent = e.message === 'Failed to fetch' ? 'No connection.' : e.message; }
+  } catch (e) { $('keyInfo').textContent = e.name === 'TypeError' ? 'No connection. Check signal and try again.' : e.message; }
 };
 for (const k of ['mode', 'token', 'scraper', 'city', 'spread', 'per', 'auto', 'margin', 'fees']) {
   $(k).value = settings[k];
-  $(k).oninput = $(k).onchange = () => { settings[k] = $(k).value; save(SKEY, settings); $('costEach').textContent = money0(costPer()); applyMode(); if (current) renderCurrent(); renderList(); };
+  $(k).oninput = $(k).onchange = () => { settings[k] = $(k).value; save(SKEY, settings);
+    if (k === 'token') $('keyInfo').textContent = keyClean() ? keyProblem() || 'Key looks right. Tap Test to check it.' : ''; $('costEach').textContent = money0(costPer()); applyMode(); if (current) renderCurrent(); renderList(); };
 }
 // Auction vs private seller: private hides the run list and lot #, and talks about offers instead of bids.
 function applyMode() {

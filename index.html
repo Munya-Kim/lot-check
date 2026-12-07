@@ -56,6 +56,10 @@ label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
 .scale{position:relative;height:10px;border-radius:5px;background:var(--bg);border:1px solid var(--line);margin:6px 0 2px}
 .scale i{position:absolute;top:-5px;width:4px;height:18px;border-radius:2px;background:var(--ink);transform:translateX(-2px)}
 .scale i.m{background:var(--acc);width:6px;transform:translateX(-3px)}
+.scale i.a{background:var(--card);border:2px solid var(--acc);width:8px;transform:translateX(-4px)}
+.avg{text-align:center;font-size:15px;color:var(--mute);margin:2px 0 6px}.avg b{color:var(--ink);font-size:18px;font-variant-numeric:tabular-nums}
+.avg p{margin:2px 0 0;font-size:13px;color:var(--warn)}
+.avg .sw{display:inline-block;width:8px;height:14px;border:2px solid var(--acc);border-radius:2px;background:var(--card);vertical-align:-2px;margin-right:6px}
 .mil{margin-top:12px;padding:12px;border-radius:12px;background:var(--bg)}
 .milhead{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px}
 .milhead label{margin:0;font-size:14px;font-weight:600;color:var(--ink)}
@@ -136,6 +140,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
         <div class="mid"><small>Median</small><b id="sMed"></b></div>
         <div><small>High</small><b id="sHi"></b></div>
       </div>
+      <div class="avg" id="sAvg"></div>
       <div class="scale" id="scale"></div>
       <div class="mil">
         <div class="milhead">
