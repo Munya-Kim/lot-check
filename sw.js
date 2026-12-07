@@ -1,5 +1,5 @@
 // Offline cache for the app shell + scanner library. VIN decoding (NHTSA) always goes to the network.
-const CACHE = 'lotcheck-v8';
+const CACHE = 'lotcheck-v9';
 const SHELL = ['./', 'index.html', 'app.js', 'manifest.json', 'icon.svg',
   'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'];
 

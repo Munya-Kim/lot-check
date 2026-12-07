@@ -166,7 +166,7 @@ async function scrape(c) {
     // run-sync: starts the run, waits for it, and returns the listings in one request (no polling)
     const r = await apify(`acts/${a.id}/run-sync-get-dataset-items?timeout=180&maxItems=${per}&maxTotalChargeUsd=${(costPer() * 2).toFixed(2)}`,
       { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input), signal: ctl.signal });
-    if (r.status === 401) throw new Error('Apify key rejected. Check Settings');
+    if (r.status === 401) throw new Error('Apify rejected the key. Open Settings and tap Test to see why');
     if (r.status === 402 || r.status === 403) throw new Error('Out of Apify credit or plan limit');
     if (r.status === 408) throw new Error('Facebook was slow. Try again');
     if (!r.ok) throw new Error('Apify error ' + r.status);
@@ -514,7 +514,18 @@ $('testKey').onclick = async () => {
   if (keyProblem()) { $('keyInfo').textContent = keyProblem(); return; }
   $('keyInfo').textContent = 'Checking…';
   try {
-    const r = await apify('users/me'); if (!r.ok) throw new Error(r.status === 401 ? 'Key rejected.' : 'Apify error ' + r.status);
+    const r = await apify('users/me');
+    if (!r.ok) {
+      const why = await r.json().then(j => j?.error?.message || '').catch(() => '');
+      const k = keyClean(), peek = k.length > 18 ? `${k.slice(0, 14)}…${k.slice(-4)}` : '(too short)';
+      throw new Error([
+        r.status === 401 ? 'Apify rejected this key.' : `Apify error ${r.status}.`,
+        why && `Apify says: "${why.slice(0, 120)}"`,
+        `Saved key: ${peek}, ${k.length} characters. A full key is about 46 characters and should match the start and end shown on Apify's API & Integrations page.`,
+        !k.startsWith('apify_api_') && 'API keys start with apify_api_. This may be your User ID instead.',
+        r.status === 401 && 'If it matches, the key was probably deleted or replaced on Apify: create a new one.'
+      ].filter(Boolean).join(' '));
+    }
     const d = (await r.json()).data;
     $('keyInfo').textContent = `Works. Signed in to Apify as ${d.username}${d.plan?.id ? ' (' + d.plan.id + ' plan)' : ''}.`;
   } catch (e) { $('keyInfo').textContent = e.name === 'TypeError' ? 'No connection. Check signal and try again.' : e.message; }
