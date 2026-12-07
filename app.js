@@ -21,7 +21,8 @@ const costPer = () => actor().start + (+settings.per || 30) * actor().item;
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { toast('Phone storage is full'); } };
 let cars = load(KEY, {});
-const settings = Object.assign({ token: '', scraper: 'apify', city: '', spread: '0', per: '30', auto: '1', margin: '20', fees: '800' }, load(SKEY, {}));
+const auc = () => settings.mode !== 'private';
+const settings = Object.assign({ mode: 'auction', token: '', scraper: 'apify', city: '', spread: '0', per: '30', auto: '1', margin: '20', fees: '800' }, load(SKEY, {}));
 let current = null;
 
 for (const c of Object.values(cars)) {                         // migrate + reset pulls cut off by closing the app
@@ -273,7 +274,7 @@ function ago(t) { const m = Math.round((Date.now() - t) / 60000); return m < 1 ?
 function renderCurrent() {
   const c = current; $('cur').classList.toggle('hide', !c); if (!c) { clearInterval(tick); return; }
   $('vTitle').textContent = title(c);
-  $('vSub').textContent = [c.vin, c.lot && 'Lot ' + c.lot, c.miles && (+c.miles).toLocaleString('en-US') + ' mi'].filter(Boolean).join(' · ');
+  $('vSub').textContent = [c.vin, auc() && c.lot && 'Lot ' + c.lot, c.miles && (+c.miles).toLocaleString('en-US') + ' mi'].filter(Boolean).join(' · ');
   $('vTags').innerHTML = (c.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join('') + (c.offline ? '<span class="tag">Offline decode. Check the model</span>' : '');
   $('fbLink').href = fbUrl(c);
   renderStatus(c);
@@ -346,8 +347,8 @@ function renderList() {
     const v = value(c), s = c.fetch?.s;
     const right = v ? money(v.base) : s === 'run' ? 'pulling…' : s === 'queued' ? 'queued' : s === 'err' ? 'error' : s === 'done' ? 'no match' : '—';
     return `<li data-id="${esc(c.id)}"><span class="dot ${esc(c.verdict || '')}"></span>
-      <span class="t"><b>${esc(title(c))}</b><span>${esc([c.lot && 'Lot ' + c.lot, c.miles && kmi(+c.miles), c.vin ? '…' + c.vin.slice(-6) : 'typed'].filter(Boolean).join(' · '))}</span></span>
-      <span class="p">${esc(right)}<span>${c.myMax ? 'max ' + money(+c.myMax) : v ? 'bid ≤ ' + money(suggest(v.base)) : ''}</span></span></li>`;
+      <span class="t"><b>${esc(title(c))}</b><span>${esc([auc() && c.lot && 'Lot ' + c.lot, c.miles && kmi(+c.miles), c.vin ? '…' + c.vin.slice(-6) : 'typed'].filter(Boolean).join(' · '))}</span></span>
+      <span class="p">${esc(right)}<span>${c.myMax ? 'max ' + money(+c.myMax) : v ? (auc() ? 'bid ≤ ' : 'offer ≤ ') + money(suggest(v.base)) : ''}</span></span></li>`;
   }).join('');
 }
 let tt; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2200); }
@@ -480,7 +481,7 @@ $('myMax').oninput = () => { if (current) { current.myMax = $('myMax').value.rep
 $('cMiles').oninput = () => {
   if (!current) return;
   current.miles = +$('cMiles').value.replace(/\D/g, '') || null; touch(current); renderStats(current);
-  $('vSub').textContent = [current.vin, current.lot && 'Lot ' + current.lot, current.miles && current.miles.toLocaleString('en-US') + ' mi'].filter(Boolean).join(' · ');
+  $('vSub').textContent = [current.vin, auc() && current.lot && 'Lot ' + current.lot, current.miles && current.miles.toLocaleString('en-US') + ' mi'].filter(Boolean).join(' · ');
 };
 $('cMiles').onblur = () => { if (current) renderStats(current); };
 $('notes').oninput = () => { if (current) { current.notes = $('notes').value; touch(current); } };
@@ -504,10 +505,16 @@ $('testKey').onclick = async () => {
     $('keyInfo').textContent = `Works. Signed in to Apify as ${d.username}${d.plan?.id ? ' (' + d.plan.id + ' plan)' : ''}.`;
   } catch (e) { $('keyInfo').textContent = e.message === 'Failed to fetch' ? 'No connection.' : e.message; }
 };
-for (const k of ['token', 'scraper', 'city', 'spread', 'per', 'auto', 'margin', 'fees']) {
+for (const k of ['mode', 'token', 'scraper', 'city', 'spread', 'per', 'auto', 'margin', 'fees']) {
   $(k).value = settings[k];
-  $(k).oninput = $(k).onchange = () => { settings[k] = $(k).value; save(SKEY, settings); $('costEach').textContent = money0(costPer()); if (current) renderCurrent(); renderList(); };
+  $(k).oninput = $(k).onchange = () => { settings[k] = $(k).value; save(SKEY, settings); $('costEach').textContent = money0(costPer()); applyMode(); if (current) renderCurrent(); renderList(); };
 }
+// Auction vs private seller: private hides the run list and lot #, and talks about offers instead of bids.
+function applyMode() {
+  document.body.classList.toggle('private', !auc());
+  document.querySelectorAll('[data-a]').forEach(el => { el.textContent = auc() ? el.dataset.a : el.dataset.p; });
+}
+applyMode();
 $('costEach').textContent = money0(costPer());
 
 // ---------- start ----------

@@ -91,6 +91,7 @@ label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
 .note{font-size:13px;color:var(--mute);margin:8px 0 0}
 .err{color:var(--bad);font-size:14px;margin:8px 0 0}
 .hide{display:none!important}
+.private .auc{display:none!important}.private .lotgrid{grid-template-columns:minmax(0,1fr)}
 details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 #scan{position:fixed;inset:0;background:#000;z-index:10;display:flex;flex-direction:column}
 #reader{flex:1;overflow:hidden}#reader video{width:100%!important;height:100%!important;object-fit:cover}
@@ -115,8 +116,8 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
       <input id="q" placeholder="VIN or 2019 Ford F-150 XLT" autocapitalize="characters" enterkeyhint="search" aria-label="VIN or vehicle">
       <button type="submit">Go</button>
     </form>
-    <div class="grid2">
-      <div><label for="lot">Lot / run #</label><input id="lot" inputmode="numeric" placeholder="optional"></div>
+    <div class="grid2 lotgrid">
+      <div class="auc"><label for="lot">Lot / run #</label><input id="lot" inputmode="numeric" placeholder="optional"></div>
       <div><label for="miles">Miles</label><input id="miles" inputmode="numeric" placeholder="optional"></div>
     </div>
     <p class="err hide" id="err"></p>
@@ -144,7 +145,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
         <div id="milOut" class="milout"></div>
         <svg id="mChart" class="mchart hide" viewBox="0 0 320 150" role="img" aria-label="Asking price against miles"></svg>
       </div>
-      <div class="maxbid"><span>Bid up to</span><b id="sMax"></b></div>
+      <div class="maxbid"><span><span data-a="Bid up to" data-p="Offer up to">Bid up to</span></span><b id="sMax"></b></div>
       <p class="note" id="maxNote"></p>
     </div>
 
@@ -161,7 +162,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
     </form>
 
     <div class="grid2">
-      <div><label for="myMax">My max bid</label><input id="myMax" inputmode="numeric" placeholder="$"></div>
+      <div><label for="myMax" data-a="My max bid" data-p="My max offer">My max bid</label><input id="myMax" inputmode="numeric" placeholder="$"></div>
       <div><label for="notes">Notes</label><input id="notes" placeholder="dent, tires…"></div>
     </div>
     <div class="verdict" role="group" aria-label="Decision">
@@ -177,10 +178,10 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
     <div id="batch" class="hide"><p class="note" id="batchTxt" style="margin:0"></p><div class="bar"><i id="batchBar"></i></div></div>
     <input id="filter" placeholder="Filter by lot, VIN, make…" aria-label="Filter saved cars" class="hide" style="margin:8px 0">
     <ul class="list" id="list"></ul>
-    <p class="note" id="empty">Nothing yet. Scan a car, type a VIN, or load the run list below. Cars clear themselves 7 days after you add them.</p>
+    <p class="note" id="empty">Nothing yet. Scan a car or type a VIN<span class="auc">, or load the run list below</span>. Cars clear themselves 7 days after you add them.</p>
   </section>
 
-  <details class="card" id="rlCard">
+  <details class="card auc" id="rlCard">
     <summary>Load run list (night before)</summary>
     <p class="note" style="margin-top:0">Paste the auction's run list or pick its CSV. Each line needs a VIN; a lot number before it and the miles after it are picked up too. Prices are pulled for every car and saved for the week, so scans at the auction are instant.</p>
     <textarea id="rlText" placeholder="101  1HGCM82633A004352  84,200&#10;102  1FTFW1E50JFA12345  112k"></textarea>
@@ -192,7 +193,12 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 
   <details class="card" id="setCard">
     <summary>Settings</summary>
-    <label for="token" style="margin-top:6px">Apify API key</label>
+    <label for="mode" style="margin-top:6px">Buying from</label>
+    <select id="mode">
+      <option value="auction">Dealer auction (run list, lot #, bids)</option>
+      <option value="private">Private seller (one car at a time, offers)</option>
+    </select>
+    <label for="token" style="margin-top:10px">Apify API key</label>
     <div class="row" style="margin-top:0"><input id="token" type="password" placeholder="apify_api_…" autocomplete="off" spellcheck="false"><button type="button" id="testKey">Test</button></div>
     <p class="note" id="keyInfo">Get it from Apify Console → Settings → API &amp; Integrations. It stays on this phone only.</p>
     <label for="scraper" style="margin-top:10px">Scraper</label>
@@ -211,7 +217,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
       <div><label for="margin">Target margin %</label><input id="margin" inputmode="decimal"></div>
       <div><label for="fees">Fees + recon $</label><input id="fees" inputmode="numeric"></div>
     </div>
-    <p class="note">City is the word in your Marketplace address, e.g. facebook.com/marketplace/<b>houston</b>. Each pull costs about <span id="costEach">$0.05</span> of Apify credit. Bid up to = median Marketplace asking price × (1 − margin) − fees: a guide, not a valuation.</p>
+    <p class="note">City is the word in your Marketplace address, e.g. facebook.com/marketplace/<b>houston</b>. Each pull costs about <span id="costEach">$0.05</span> of Apify credit. <span data-a="Bid up to" data-p="Offer up to">Bid up to</span> = Marketplace asking price (adjusted for miles when it can be) × (1 − margin) − fees: a guide, not a valuation.</p>
     <div class="row"><button type="button" id="clearAll">Clear all saved cars</button></div>
   </details>
 </div>
