@@ -22,7 +22,10 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { toast('Phone storage is full'); } };
 let cars = load(KEY, {});
 const auc = () => settings.mode !== 'private';
-const settings = Object.assign({ mode: 'auction', token: '', scraper: 'apify', city: '', spread: '0', per: '30', auto: '1', margin: '20', fees: '800' }, load(SKEY, {}));
+const settings = Object.assign({ mode: 'auction', token: '', scraper: 'apify', city: '', spread: '0', per: '30', auto: '1', margin: '20', fees: '800', variants: '1' }, load(SKEY, {}));
+if (settings.pmargin == null) { settings.pmargin = settings.margin; settings.pfees = settings.fees; save(SKEY, settings); }   // private seller keeps its own margin + costs (starts as a copy, saved once)
+const sk = k => !auc() && (k === 'margin' || k === 'fees') ? 'p' + k : k;  // which saved setting a Settings box edits in this mode
+const mg = () => settings[sk('margin')], fe = () => settings[sk('fees')];
 let current = null;
 
 for (const c of Object.values(cars)) {                         // migrate + reset pulls cut off by closing the app
@@ -79,7 +82,7 @@ async function decodeVin(v) {
     const eng = [d.DisplacementL && (+d.DisplacementL).toFixed(1) + 'L', d.EngineCylinders && d.EngineCylinders + '-cyl', d.FuelTypePrimary && d.FuelTypePrimary !== 'Gasoline' && d.FuelTypePrimary].filter(Boolean).join(' ');
     const trim = d.Trim || d.Series || '';
     return { year: +d.ModelYear || offlineYear(v), make: tc(d.Make), model: d.Model || '', trim: trim.includes('/') ? '' : trim,
-      tags: [d.BodyClass, eng, d.DriveType].filter(Boolean), offline: false };
+      tags: [d.BodyClass, eng, d.DriveType, d.ElectrificationLevel].filter(Boolean), offline: false };
   } catch {
     return { year: offlineYear(v), make: offlineMake(v), model: '', trim: '', tags: [], offline: true };
   } finally { clearTimeout(t); }
@@ -121,6 +124,26 @@ function itemUrl(it) {
 }
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
+// Versions that sell for a different price (a Camry Hybrid in a Camry search). Hidden only when this car isn't one.
+const VARIANTS = [['hybrid', /\bhybrid\b|\bhev\b/], ['plug-in', /\bphev\b|plug[\s-]?in|\bprime\b|\b4xe\b|\benergi\b/],
+  ['electric', /\b(ev|bev|e-tron|lightning)\b|\belectric\b(?![\s-]*(seats?|windows?|mirrors?|locks?|power|steering|brakes?|start|tailgate))/],   // not "electric seats"
+  ['amg', /\bamg\b(?![\s-]*(line|pkg|package|sport|styling|wheels|trim))/],     // "AMG Line" C300s are still C300s
+  ...'hellcat srt trackhawk raptor trx shelby gt500 z06 zr1 nismo sti type-r trd-pro'.split(' ').map(w => [w.replace('-', ' '), new RegExp('\\b' + w.replace('-', '[\\s-]?') + '\\b')])];
+const carWords = c => [c.model, c.trim, ...(c.tags || [])].join(' ').toLowerCase();
+function variantOf(t, c) {
+  const lt = String(t || '').toLowerCase(), cw = carWords(c);
+  const v = VARIANTS.find(([, re]) => re.test(lt) && !re.test(cw));
+  return v ? 'other version: ' + v[0] : '';
+}
+// Re-check saved listings when the setting changes (leaves your own taps alone).
+function reVariants() {
+  for (const c of Object.values(cars)) for (const l of c.listings) {
+    if (l.m || l.k || (l.x && !l.x.startsWith('other version'))) continue;
+    l.x = +settings.variants ? variantOf(l.t, c) : '';
+  }
+  saveAll();
+}
+
 // Turn raw scraper items into listings, hiding ones that don't match this car.
 function toListings(items, c) {
   const sp = +settings.spread, key = norm((c.model || '').split(/\s+/)[0]);
@@ -139,6 +162,7 @@ function toListings(items, c) {
     if (l.p < 1000) l.x = 'too low';
     else if (key && !norm(l.t).includes(key)) l.x = 'other model';
     else if (c.year && y && Math.abs(+y[1] - c.year) > sp) l.x = 'other year';
+    else if (+settings.variants) l.x = variantOf(l.t, c);
   }
   const med = stats(out.filter(l => !l.x).map(l => l.p))?.med;
   if (med) for (const l of out) if (!l.x && (l.p < med * .4 || l.p > med * 2.5)) l.x = 'outlier';
@@ -231,7 +255,7 @@ function stats(a) {
   return { lo: s[0], hi: s[s.length - 1], med: s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2, avg: s.reduce((t, x) => t + x, 0) / s.length };
 }
 const live = c => c.listings.filter(l => !l.x);
-const suggest = med => Math.max(0, med * (1 - (+settings.margin || 0) / 100) - (+settings.fees || 0));
+const suggest = med => Math.max(0, med * (1 - (+mg() || 0) / 100) - (+fe() || 0));
 // Mileage: fit asking price against miles, then move every counted listing to this car's miles.
 const MI_OK = m => m >= 500 && m < 500000;
 function value(c) {
@@ -329,7 +353,7 @@ function renderStats(c) {
   $('sMax').textContent = money(suggest(v.base));
   const hidden = c.listings.length - on.length;
   const basis = v.how === 'miles' ? `the ${kmi(cm)} price` : v.how === 'near' ? 'similar-miles median' : 'median';
-  $('maxNote').textContent = `From ${on.length} Marketplace listing${on.length > 1 ? 's' : ''}${hidden ? ` (${hidden} hidden)` : ''} · ${basis} minus ${settings.margin}% and ${money(+settings.fees)} fees`;
+  $('maxNote').textContent = `From ${on.length} Marketplace listing${on.length > 1 ? 's' : ''}${hidden ? ` (${hidden} hidden)` : ''} · ${basis} minus ${mg()}% and ${money(+fe())} ${auc() ? "fees" : "costs"}`;
 }
 function drawChart(v, cm) {
   const svg = $('mChart'), pts = v.pts; svg.classList.toggle('hide', pts.length < 3); if (pts.length < 3) return;
@@ -488,7 +512,7 @@ $('pform').onsubmit = e => {
 $('chips').onclick = e => {
   const b = e.target.closest('.chip'); if (!b || !current) return;
   const l = current.listings[+b.dataset.i];
-  if (l.m) current.listings.splice(+b.dataset.i, 1); else l.x = l.x ? '' : 'hidden by you';
+  if (l.m) current.listings.splice(+b.dataset.i, 1); else { l.k = l.x ? 1 : 0; l.x = l.x ? '' : 'hidden by you'; }   // k: you chose to count it
   touch(current); renderCurrent();
 };
 $('myMax').oninput = () => { if (current) { current.myMax = $('myMax').value.replace(/\D/g, ''); touch(current); } };
@@ -530,9 +554,9 @@ $('testKey').onclick = async () => {
     $('keyInfo').textContent = `Works. Signed in to Apify as ${d.username}${d.plan?.id ? ' (' + d.plan.id + ' plan)' : ''}.`;
   } catch (e) { $('keyInfo').textContent = e.name === 'TypeError' ? 'No connection. Check signal and try again.' : e.message; }
 };
-for (const k of ['mode', 'token', 'scraper', 'city', 'spread', 'per', 'auto', 'margin', 'fees']) {
-  $(k).value = settings[k];
-  $(k).oninput = $(k).onchange = () => { settings[k] = $(k).value; save(SKEY, settings);
+for (const k of ['mode', 'token', 'scraper', 'city', 'spread', 'per', 'auto', 'variants', 'margin', 'fees']) {
+  $(k).value = settings[sk(k)];
+  $(k).oninput = $(k).onchange = () => { settings[sk(k)] = $(k).value; save(SKEY, settings); if (k === 'variants') reVariants(); if (k === 'mode') { $('margin').value = mg(); $('fees').value = fe(); }
     if (k === 'token') $('keyInfo').textContent = keyClean() ? keyProblem() || 'Key looks right. Tap Test to check it.' : ''; $('costEach').textContent = money0(costPer()); applyMode(); if (current) renderCurrent(); renderList(); };
 }
 // Auction vs private seller: private hides the run list and lot #, and talks about offers instead of bids.

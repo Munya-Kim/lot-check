@@ -17,15 +17,24 @@ vehicle on Facebook Marketplace**, so they know what to pay. Everything else sup
 - Plain wording on screen; big tap targets; works one-handed on a phone.
 - Both modes keep working: Dealer auction (run list, lot #, "Bid up to") and Private seller ("Offer up to").
 
+## Testing when the local server can't start
+Unattended runs can't approve the "lotcheck" preview server. Fallback used on 2026-12-18: open
+index.html as a file in the Browser pane, replace `window.localStorage` with an in-memory object holding mock
+data, then run app.js's code in the page and check a checksum of the pasted code against the file
+(length + sum of charCode × (i mod 9973 + 1), mod 2147483647, over app.js with non-ASCII as \uXXXX).
+The owner's real saved cars are never touched this way.
+
 ## Backlog (top = next)
-1. Option to exclude hybrids / other trims automatically (e.g. Camry Hybrid counted in a Camry search).
-2. Separate margin and fees per mode (private buyers have no auction fees).
-3. Search radius setting for Marketplace.
-4. Export saved cars as CSV / share one car's price summary.
-5. Remember price history when a car is refreshed (did prices drop this week?).
-6. Clearer offline / no-key states for first-time users (short setup guide on first open).
+1. Search radius setting for Marketplace.
+2. Export saved cars as CSV / share one car's price summary.
+3. Remember price history when a car is refreshed (did prices drop this week?).
+4. Clearer offline / no-key states for first-time users (short setup guide on first open).
+5. Say what was hidden in one line under the prices (e.g. "2 hybrids, 1 Raptor not counted"), so the
+   owner can see at a glance why the average moved.
 
 ## Changelog
+- 2026-12-18 Other versions hidden from the average (Settings > Other versions in results, on by default): hybrid, plug-in, EV, AMG (not "AMG Line"), Hellcat, SRT, Raptor, TRX, Shelby, Z06, Nismo, STI, Type R, TRD Pro listings are crossed out unless this car is one. Tap a crossed-out price to count it; that choice sticks. "Electric seats/windows" no longer counts as an EV. VIN decode keeps NHTSA's electrification level as a tag (hybrids saved before this may hide hybrid listings: re-scan them).
+- 2026-12-18 Margin and fees kept separately for Dealer auction and Private seller ("Repairs + costs" in private). Private starts as a copy of the auction values, saved once.
 - 2026-12-07 Test key now shows Apify's reason and a safe preview (start, end, length) of the saved key, to spot wrong or pasted-wrong keys.
 - 2026-12-07 Fix: a shortened or badly pasted Apify key caused a TypeError on phones; the key is now cleaned and checked, with a plain message.
 - 2026-12-07 Average (mean) price shown under Low / Median / High, with a note when a few prices skew it.

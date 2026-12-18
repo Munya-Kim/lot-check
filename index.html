@@ -219,9 +219,14 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
         <select id="per"><option>20</option><option>30</option><option>50</option></select></div>
       <div><label for="auto">On scan</label>
         <select id="auto"><option value="1">Pull prices</option><option value="0">Don't pull</option></select></div>
-      <div><label for="margin">Target margin %</label><input id="margin" inputmode="decimal"></div>
-      <div><label for="fees">Fees + recon $</label><input id="fees" inputmode="numeric"></div>
+      <div><label for="margin" data-a="Auction margin %" data-p="Private margin %">Auction margin %</label><input id="margin" inputmode="decimal"></div>
+      <div><label for="fees" data-a="Auction fees + recon $" data-p="Repairs + costs $">Auction fees + recon $</label><input id="fees" inputmode="numeric"></div>
     </div>
+    <label for="variants" style="margin-top:10px">Other versions in results</label>
+    <select id="variants">
+      <option value="1">Hide hybrids, EVs, plug-ins, Hellcat/Raptor etc. unless this car is one</option>
+      <option value="0">Count every listing</option>
+    </select>
     <p class="note">City is the word in your Marketplace address, e.g. facebook.com/marketplace/<b>houston</b>. Each pull costs about <span id="costEach">$0.05</span> of Apify credit. <span data-a="Bid up to" data-p="Offer up to">Bid up to</span> = Marketplace asking price (adjusted for miles when it can be) × (1 − margin) − fees: a guide, not a valuation.</p>
     <div class="row"><button type="button" id="clearAll">Clear all saved cars</button></div>
   </details>
