@@ -58,7 +58,8 @@ label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
 .scale i.m{background:var(--acc);width:6px;transform:translateX(-3px)}
 .scale i.a{background:var(--card);border:2px solid var(--acc);width:8px;transform:translateX(-4px)}
 .avg{text-align:center;font-size:15px;color:var(--mute);margin:2px 0 6px}.avg b{color:var(--ink);font-size:18px;font-variant-numeric:tabular-nums}
-.avg p{margin:2px 0 0;font-size:13px;color:var(--warn)}
+.avg p{margin:2px 0 0;font-size:13px;color:var(--warn)}.avg p.hist{color:var(--mute)}.avg p.hist b{font-size:13px;color:var(--ink)}
+#sHid:empty{display:none}
 .avg .sw{display:inline-block;width:8px;height:14px;border:2px solid var(--acc);border-radius:2px;background:var(--card);vertical-align:-2px;margin-right:6px}
 .mil{margin-top:12px;padding:12px;border-radius:12px;background:var(--bg)}
 .milhead{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px}
@@ -142,6 +143,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
       </div>
       <div class="avg" id="sAvg"></div>
       <div class="scale" id="scale"></div>
+      <p class="note" id="sHid"></p>
       <div class="mil">
         <div class="milhead">
           <label for="cMiles">This car's miles</label>

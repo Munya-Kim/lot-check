@@ -25,14 +25,18 @@ data, then run app.js's code in the page and check a checksum of the pasted code
 The owner's real saved cars are never touched this way.
 
 ## Backlog (top = next)
-1. Search radius setting for Marketplace.
+1. Search radius setting for Marketplace. Check first which input each actor accepts (Marketplace URL
+   `radius` param for apify~, and memo23's input schema) before building it; don't guess.
 2. Export saved cars as CSV / share one car's price summary.
-3. Remember price history when a car is refreshed (did prices drop this week?).
-4. Clearer offline / no-key states for first-time users (short setup guide on first open).
-5. Say what was hidden in one line under the prices (e.g. "2 hybrids, 1 Raptor not counted"), so the
-   owner can see at a glance why the average moved.
+3. Clearer offline / no-key states for first-time users (short setup guide on first open).
+4. Show the price-history trend in the Saved list too (small ▼/▲ next to the price), now that pulls are kept.
+5. Testing: a tiny test page (built from index.html + app.js with a localStorage shim) could live in a
+   `tests/` folder so each run doesn't rebuild it by hand.
 
 ## Changelog
+- 2026-12-21 One line under the prices says what isn't counted and why ("Not counted: 2 Raptors, 1 duplicate, 1 under $1,000").
+- 2026-12-21 Refresh remembers the previous pull: under the average, "Last pull 3 d ago: average $24,300 of 7 · now ▼ $650 lower". Up to 5 past pulls kept per car (new optional fields `hist`, `pulledAt`; old saved cars still load).
+- 2026-12-21 Testing note: the "lotcheck" preview server still can't be approved on unattended runs, and the Browser pane now blocks script files loaded from a file page. Worked: build a throwaway `_test.html` with the localStorage shim + app.js inlined, open it, delete it before committing.
 - 2026-12-18 Other versions hidden from the average (Settings > Other versions in results, on by default): hybrid, plug-in, EV, AMG (not "AMG Line"), Hellcat, SRT, Raptor, TRX, Shelby, Z06, Nismo, STI, Type R, TRD Pro listings are crossed out unless this car is one. Tap a crossed-out price to count it; that choice sticks. "Electric seats/windows" no longer counts as an EV. VIN decode keeps NHTSA's electrification level as a tag (hybrids saved before this may hide hybrid listings: re-scan them).
 - 2026-12-18 Margin and fees kept separately for Dealer auction and Private seller ("Repairs + costs" in private). Private starts as a copy of the auction values, saved once.
 - 2026-12-07 Test key now shows Apify's reason and a safe preview (start, end, length) of the saved key, to spot wrong or pasted-wrong keys.

@@ -213,7 +213,7 @@ function enqueue(ids, quiet) {
   if (!canPull()) return;
   for (const id of ids) {
     const c = cars[id]; if (!c || queue.includes(id) || c.fetch?.s === 'run') continue;
-    queue.push(id); c.fetch = { s: 'queued' }; batch.total++;
+    queue.push(id); c.fetch = { s: 'queued', at: c.fetch?.at }; batch.total++;
   }
   saveAll(); renderCurrent(); pump();
 }
@@ -226,13 +226,16 @@ function pump() {
 }
 async function pull(id) {
   const c = cars[id]; if (!c) return;
+  const prevAt = c.pulledAt || c.fetch?.at || c.updated;   // when the prices on screen were pulled
   c.fetch = { s: 'run', start: Date.now() }; saveAll(); if (current?.id === id) renderCurrent();
   try {
     const items = await scrape(c);
     if (!cars[id]) return;
-    const got = toListings(items, c);
+    const got = toListings(items, c), old = value(c);
+    if (old && got.some(l => !l.x)) c.hist = [{ at: prevAt, avg: Math.round(old.avg), med: Math.round(old.med), n: old.n }, ...(c.hist || [])].slice(0, 5);   // last pulls, for "did prices drop?"
     c.listings = [...c.listings.filter(l => l.m), ...got];
     c.fetch = { s: 'done', at: Date.now(), n: got.length };
+    if (got.length) c.pulledAt = c.fetch.at;
     if (!got.length) c.fetch = { s: 'err', msg: 'No Marketplace listings found for this search' };
   } catch (e) {
     console.error(e);
@@ -334,7 +337,8 @@ function renderStats(c) {
   $('scale').innerHTML = on.map(l => `<i style="left:${pos(l.p)}"></i>`).join('') + `<i class="a" style="left:${pos(v.avg)}"></i><i class="m" style="left:${pos(v.med)}"></i>`;
   const avg = Math.round(v.avg / 50) * 50, gap = (v.avg - v.med) / v.med;
   $('sAvg').innerHTML = `<span class="sw"></span>Average (mean) <b>${money(avg)}</b> of ${v.n} listing${v.n > 1 ? 's' : ''}` +
-    (v.n >= 4 && Math.abs(gap) >= .08 ? `<p>${gap > 0 ? 'A few high prices pull the average up' : 'A few low prices pull the average down'}. The median is the safer guide.</p>` : '');
+    (v.n >= 4 && Math.abs(gap) >= .08 ? `<p>${gap > 0 ? 'A few high prices pull the average up' : 'A few low prices pull the average down'}. The median is the safer guide.</p>` : '') + histLine(c, v);
+  $('sHid').innerHTML = hiddenLine(c);
   if (document.activeElement !== $('cMiles')) $('cMiles').value = c.miles ? (+c.miles).toLocaleString('en-US') : '';
 
   const cm = +c.miles, mm = stats(v.pts.map(l => l.mi)), per10 = v.slope != null ? Math.round(-v.slope * 10000 / 50) * 50 : null;
@@ -354,6 +358,24 @@ function renderStats(c) {
   const hidden = c.listings.length - on.length;
   const basis = v.how === 'miles' ? `the ${kmi(cm)} price` : v.how === 'near' ? 'similar-miles median' : 'median';
   $('maxNote').textContent = `From ${on.length} Marketplace listing${on.length > 1 ? 's' : ''}${hidden ? ` (${hidden} hidden)` : ''} · ${basis} minus ${mg()}% and ${money(+fe())} ${auc() ? "fees" : "costs"}`;
+}
+// Why listings aren't counted, in one line ("2 hybrids, 1 duplicate not counted").
+const XN = { 'too low': 'under $1,000', 'hidden by you': 'hidden by you', electric: 'EV', 'trd pro': 'TRD Pro', 'type r': 'Type R' };
+const xName = (r, n) => {
+  r = r.replace('other version: ', '');
+  const w = XN[r] || (/^(amg|srt|trx|sti|gt500|z06|zr1)$/.test(r) ? r.toUpperCase() : /^(hybrid|plug-in|other|duplicate|outlier)/.test(r) ? r : tc(r));
+  return `${n} ${w}${n > 1 && !/^(under|hidden)/.test(w) ? 's' : ''}`;
+};
+function hiddenLine(c) {
+  const n = {}; for (const l of c.listings) if (l.x) n[l.x] = (n[l.x] || 0) + 1;
+  const parts = Object.entries(n).sort((a, b) => b[1] - a[1]).map(([r, k]) => xName(r, k));
+  return parts.length ? `Not counted: ${esc(parts.join(', '))}. Tap a crossed-out price to count it.` : '';
+}
+// Compare with the pull before this one (kept up to 7 days with the car).
+function histLine(c, v) {
+  const h = c.hist?.[0]; if (!h) return '';
+  const d = Math.round((v.avg - h.avg) / 50) * 50;
+  return `<p class="hist">Last pull ${esc(ago(h.at))}: average ${money(Math.round(h.avg / 50) * 50)} of ${esc(h.n)} · ${d ? `now <b>${d < 0 ? '▼ ' + money(-d) + ' lower' : '▲ ' + money(d) + ' higher'}</b>` : 'no real change'}</p>`;
 }
 function drawChart(v, cm) {
   const svg = $('mChart'), pts = v.pts; svg.classList.toggle('hide', pts.length < 3); if (pts.length < 3) return;
