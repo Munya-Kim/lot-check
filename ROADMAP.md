@@ -33,7 +33,23 @@ The owner's real saved cars are never touched this way.
 5. Testing: a tiny test page (built from index.html + app.js with a localStorage shim) could live in a
    `tests/` folder so each run doesn't rebuild it by hand.
 
+## UI/UX backlog (Wednesday design run, most useful first)
+1. Dark mode: the chosen Buy / Maybe / Pass button is white text on a light green / amber / red. Too little
+   contrast to read; use dark text there.
+2. Price chips are 36px tall; tap targets should be at least 44px. Consider tucking the chips and "See listings"
+   into one section, since they show the same prices twice.
+3. Miles panel is long (up to 4 lines + chart). Keep "Worth about" and tuck the rest behind a "Details" tap.
+4. "11 listings pulled 1 h ago" takes a whole box above the average. Make it a small line once prices are in.
+5. Saved list says only "error": say what to do ("tap to retry"). Rows can't be reached by keyboard or
+   announced as buttons, and pull progress / errors are not announced to screen readers.
+6. Long vehicle names take 4-5 lines at 320px: cap at 2 lines in the Saved list.
+
+## Needs owner decision
+- The big number is now the average, but the bid / offer limit is still worked out from the median, or the
+  miles-adjusted price when miles are known (unchanged). Keep it that way, or base it on the average?
+
 ## Changelog
+- 2026-12-23 UI: the average asking price is now the one big number, with "Bid up to" / "Offer up to" right under it (it used to sit below the miles panel and chart, off screen). Low / Median / High moved to a smaller row below, which also stops the prices overlapping on narrow phones. The Saved list shows the same average, labelled "avg". No calculation changed.
 - 2026-12-21 One line under the prices says what isn't counted and why ("Not counted: 2 Raptors, 1 duplicate, 1 under $1,000").
 - 2026-12-21 Refresh remembers the previous pull: under the average, "Last pull 3 d ago: average $24,300 of 7 · now ▼ $650 lower". Up to 5 past pulls kept per car (new optional fields `hist`, `pulledAt`; old saved cars still load).
 - 2026-12-21 Testing note: the "lotcheck" preview server still can't be approved on unattended runs, and the Browser pane now blocks script files loaded from a file page. Worked: build a throwaway `_test.html` with the localStorage shim + app.js inlined, open it, delete it before committing.

@@ -334,10 +334,11 @@ function renderStats(c) {
   const on = live(c), v = value(c); $('stats').classList.toggle('hide', !v); if (!v) return;
   $('sLo').textContent = money(v.lo); $('sMed').textContent = money(v.med); $('sHi').textContent = money(v.hi);
   const span = v.hi - v.lo || 1, pos = x => ((x - v.lo) / span * 100).toFixed(1) + '%';
-  $('scale').innerHTML = on.map(l => `<i style="left:${pos(l.p)}"></i>`).join('') + `<i class="a" style="left:${pos(v.avg)}"></i><i class="m" style="left:${pos(v.med)}"></i>`;
+  $('scale').innerHTML = on.map(l => `<i style="left:${pos(l.p)}"></i>`).join('') + `<i class="a" style="left:${pos(v.med)}"></i><i class="m" style="left:${pos(v.avg)}"></i>`;
   const avg = Math.round(v.avg / 50) * 50, gap = (v.avg - v.med) / v.med;
-  $('sAvg').innerHTML = `<span class="sw"></span>Average (mean) <b>${money(avg)}</b> of ${v.n} listing${v.n > 1 ? 's' : ''}` +
-    (v.n >= 4 && Math.abs(gap) >= .08 ? `<p>${gap > 0 ? 'A few high prices pull the average up' : 'A few low prices pull the average down'}. The median is the safer guide.</p>` : '') + histLine(c, v);
+  $('sCnt').textContent = v.n > 1 ? `Average of ${v.n} listings` : 'Only 1 listing';
+  $('sMean').textContent = money(avg);
+  $('sAvg').innerHTML = (v.n >= 4 && Math.abs(gap) >= .08 ? `<p>${gap > 0 ? 'A few high prices pull the average up' : 'A few low prices pull the average down'}. The median, ${money(v.med)}, is the safer guide.</p>` : '') + histLine(c, v);
   $('sHid').innerHTML = hiddenLine(c);
   if (document.activeElement !== $('cMiles')) $('cMiles').value = c.miles ? (+c.miles).toLocaleString('en-US') : '';
 
@@ -405,7 +406,7 @@ function renderList() {
   $('filter').classList.toggle('hide', all.length < 6);
   $('list').innerHTML = shown.map(c => {
     const v = value(c), s = c.fetch?.s;
-    const right = v ? money(v.base) : s === 'run' ? 'pulling…' : s === 'queued' ? 'queued' : s === 'err' ? 'error' : s === 'done' ? 'no match' : '—';
+    const right = v ? 'avg ' + money(Math.round(v.avg / 50) * 50) : s === 'run' ? 'pulling…' : s === 'queued' ? 'queued' : s === 'err' ? 'error' : s === 'done' ? 'no match' : '—';
     return `<li data-id="${esc(c.id)}"><span class="dot ${esc(c.verdict || '')}"></span>
       <span class="t"><b>${esc(title(c))}</b><span>${esc([auc() && c.lot && 'Lot ' + c.lot, c.miles && kmi(+c.miles), c.vin ? '…' + c.vin.slice(-6) : 'typed'].filter(Boolean).join(' · '))}</span></span>
       <span class="p">${esc(right)}<span>${c.myMax ? 'max ' + money(+c.myMax) : v ? (auc() ? 'bid ≤ ' : 'offer ≤ ') + money(suggest(v.base)) : ''}</span></span></li>`;

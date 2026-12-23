@@ -12,7 +12,7 @@
 <style>
 /* VOICE: a fast, blunt tool for a loud auction lane, one thumb, bright sun.
    IDEA: a precision instrument / dealer's clipboard: scan, read the number, decide.
-   PICTURE: the live price readout (low / median / high scale) is the hero.
+   PICTURE: the average asking price is the hero, the bid / offer limit sits right under it.
    COLOUR and TYPE: aluminium, black, one orange pointer; system sans, tabular numbers.
    LAYOUT: one column, big targets, scanner fills the screen. */
 :root{color-scheme:light dark;
@@ -51,16 +51,17 @@ label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
 @keyframes sp{to{transform:rotate(360deg)}}
 .readout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;margin-top:12px}
 .readout div{padding:6px 0}.readout small{display:block;font-size:13px;color:var(--mute)}
-.readout b{font-size:clamp(20px,6vw,28px);font-variant-numeric:tabular-nums;white-space:nowrap}
-.readout .mid b{color:var(--acc);font-size:clamp(26px,8vw,36px)}
+.readout b{font-size:clamp(17px,5vw,20px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.hero{text-align:center;margin:14px 0 0;color:var(--mute);font-size:15px}
+.hero b{display:block;color:var(--acc);font-size:clamp(42px,13vw,54px);line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
 .scale{position:relative;height:10px;border-radius:5px;background:var(--bg);border:1px solid var(--line);margin:6px 0 2px}
 .scale i{position:absolute;top:-5px;width:4px;height:18px;border-radius:2px;background:var(--ink);transform:translateX(-2px)}
 .scale i.m{background:var(--acc);width:6px;transform:translateX(-3px)}
 .scale i.a{background:var(--card);border:2px solid var(--acc);width:8px;transform:translateX(-4px)}
-.avg{text-align:center;font-size:15px;color:var(--mute);margin:2px 0 6px}.avg b{color:var(--ink);font-size:18px;font-variant-numeric:tabular-nums}
-.avg p{margin:2px 0 0;font-size:13px;color:var(--warn)}.avg p.hist{color:var(--mute)}.avg p.hist b{font-size:13px;color:var(--ink)}
+.avg{text-align:center}.avg b{color:var(--ink);font-variant-numeric:tabular-nums}
+.avg p{margin:4px 0 0;font-size:13px;color:var(--warn)}.avg p.hist{color:var(--mute)}
 #sHid:empty{display:none}
-.avg .sw{display:inline-block;width:8px;height:14px;border:2px solid var(--acc);border-radius:2px;background:var(--card);vertical-align:-2px;margin-right:6px}
+.sw{display:inline-block;width:7px;height:12px;border:2px solid var(--acc);border-radius:2px;background:var(--card);vertical-align:-1px;margin-right:5px}
 .mil{margin-top:12px;padding:12px;border-radius:12px;background:var(--bg)}
 .milhead{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px}
 .milhead label{margin:0;font-size:14px;font-weight:600;color:var(--ink)}
@@ -136,12 +137,15 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
     <div class="status hide" id="fStatus"></div>
 
     <div id="stats" class="hide">
+      <p class="hero"><span id="sCnt"></span> <b id="sMean"></b></p>
+      <div class="avg" id="sAvg"></div>
+      <div class="maxbid"><span data-a="Bid up to" data-p="Offer up to">Bid up to</span><b id="sMax"></b></div>
+      <p class="note" id="maxNote"></p>
       <div class="readout">
         <div><small>Low</small><b id="sLo"></b></div>
-        <div class="mid"><small>Median</small><b id="sMed"></b></div>
+        <div><small><span class="sw"></span>Median</small><b id="sMed"></b></div>
         <div><small>High</small><b id="sHi"></b></div>
       </div>
-      <div class="avg" id="sAvg"></div>
       <div class="scale" id="scale"></div>
       <p class="note" id="sHid"></p>
       <div class="mil">
@@ -152,8 +156,6 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
         <div id="milOut" class="milout"></div>
         <svg id="mChart" class="mchart hide" viewBox="0 0 320 150" role="img" aria-label="Asking price against miles"></svg>
       </div>
-      <div class="maxbid"><span><span data-a="Bid up to" data-p="Offer up to">Bid up to</span></span><b id="sMax"></b></div>
-      <p class="note" id="maxNote"></p>
     </div>
 
     <div class="chips" id="chips"></div>
