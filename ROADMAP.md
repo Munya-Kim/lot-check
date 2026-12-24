@@ -45,8 +45,11 @@ The owner's real saved cars are never touched this way.
 6. Long vehicle names take 4-5 lines at 320px: cap at 2 lines in the Saved list.
 
 ## Needs owner decision
-- The big number is now the average, but the bid / offer limit is still worked out from the median, or the
-  miles-adjusted price when miles are known (unchanged). Keep it that way, or base it on the average?
+- Nothing open.
+
+## Owner decisions (settled, don't ask again)
+- 2026-12-24 The big number is the average, but the bid / offer limit stays based on the miles-adjusted price, or the
+  median when miles can't be used. Do not base it on the average.
 
 ## Changelog
 - 2026-12-23 UI: the average asking price is now the one big number, with "Bid up to" / "Offer up to" right under it (it used to sit below the miles panel and chart, off screen). Low / Median / High moved to a smaller row below, which also stops the prices overlapping on narrow phones. The Saved list shows the same average, labelled "avg". No calculation changed.
