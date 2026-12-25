@@ -18,7 +18,7 @@
 :root{color-scheme:light dark;
   --bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1e2023);--ink:light-dark(#111,#f1f2f4);
   --mute:light-dark(#5b5f66,#9aa0a8);--line:light-dark(#cfd2d6,#33363b);--acc:#ff4f00;--acc-ink:#fff;
-  --ok:light-dark(#0a7a3c,#46d27f);--warn:light-dark(#a15c00,#ffb347);--bad:light-dark(#b3261e,#ff6b5f)}
+  --ok:light-dark(#0a7a3c,#46d27f);--warn:light-dark(#a15c00,#ffb347);--bad:light-dark(#b3261e,#ff6b5f);--on:light-dark(#fff,#111)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;
@@ -74,15 +74,15 @@ label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
 .mchart .d{fill:var(--ink);opacity:.7}.mchart .tr{stroke:var(--mute);stroke-width:1.5;stroke-dasharray:4 3}
 .mchart .car{stroke:var(--acc);stroke-width:2}.mchart .cd{fill:var(--acc);stroke:var(--card);stroke-width:2}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.chip{font-variant-numeric:tabular-nums;min-height:36px;padding:0 10px;font-weight:600;font-size:14px}
+.chip{font-variant-numeric:tabular-nums;min-height:44px;padding:0 10px;font-weight:600;font-size:14px}
 .chip.x{text-decoration:line-through;color:var(--mute);font-weight:400}
 .chip.m{border-style:dashed}
 .maxbid{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:12px;padding:12px;border-radius:12px;background:var(--bg)}
 .maxbid b{font-size:clamp(24px,7vw,32px);font-variant-numeric:tabular-nums;white-space:nowrap}
 .verdict{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
-.verdict button[aria-pressed=true][data-v=buy]{background:var(--ok);color:#fff;border-color:transparent}
-.verdict button[aria-pressed=true][data-v=maybe]{background:var(--warn);color:#fff;border-color:transparent}
-.verdict button[aria-pressed=true][data-v=pass]{background:var(--bad);color:#fff;border-color:transparent}
+.verdict button[aria-pressed=true][data-v=buy]{background:var(--ok);color:var(--on);border-color:transparent}
+.verdict button[aria-pressed=true][data-v=maybe]{background:var(--warn);color:var(--on);border-color:transparent}
+.verdict button[aria-pressed=true][data-v=pass]{background:var(--bad);color:var(--on);border-color:transparent}
 .list{list-style:none;margin:0;padding:0}
 .list li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
 .list li:first-child{border-top:0}

@@ -38,15 +38,13 @@ The owner's real saved cars are never touched this way.
   (maybe fewer listings, maybe extra page fees), so only try it if the owner reports far-away listings.
 
 ## UI/UX backlog (Wednesday design run, most useful first)
-1. Dark mode: the chosen Buy / Maybe / Pass button is white text on a light green / amber / red. Too little
-   contrast to read; use dark text there.
-2. Price chips are 36px tall; tap targets should be at least 44px. Consider tucking the chips and "See listings"
-   into one section, since they show the same prices twice.
+1. The price chips fill more than a screen on a car with 20+ listings, pushing Refresh, notes and Buy / Maybe / Pass far
+   down, and "See listings" repeats the same prices. Consider one section for both (keep tap-to-count and hand-added prices).
+2. "11 listings pulled 1 h ago" takes a whole box above the average. Make it a small line once prices are in.
 3. Miles panel is long (up to 4 lines + chart). Keep "Worth about" and tuck the rest behind a "Details" tap.
-4. "11 listings pulled 1 h ago" takes a whole box above the average. Make it a small line once prices are in.
-5. Saved list says only "error": say what to do ("tap to retry"). Rows can't be reached by keyboard or
+4. Saved list says only "error": say what to do ("tap to retry"). Rows can't be reached by keyboard or
    announced as buttons, and pull progress / errors are not announced to screen readers.
-6. Long vehicle names take 4-5 lines at 320px: cap at 2 lines in the Saved list.
+5. Long vehicle names take 4-5 lines at 320px: cap at 2 lines in the Saved list.
 
 ## Needs owner decision
 - Nothing open.
@@ -56,6 +54,7 @@ The owner's real saved cars are never touched this way.
   median when miles can't be used. Do not base it on the average.
 
 ## Changelog
+- 2026-12-25 UI: in dark mode the chosen Buy / Maybe / Pass button now has dark text (white on light green / amber / red was hard to read). Price chips are 44px tall instead of 36px, so they are easier to hit. No calculation changed.
 - 2026-12-25 "Share this price" button under the miles panel: opens the phone's share menu (or copies the text) with the average, low / median / high, similar-miles price and pull date. Leaves out the bid / offer limit, your max, notes and VIN, since it may go to the seller.
 - 2026-12-25 Saved list shows a small down / up arrow next to the average when it moved since the last pull. No calculation changed.
 - 2026-12-23 UI: the average asking price is now the one big number, with "Bid up to" / "Offer up to" right under it (it used to sit below the miles panel and chart, off screen). Low / Median / High moved to a smaller row below, which also stops the prices overlapping on narrow phones. The Saved list shows the same average, labelled "avg". No calculation changed.
