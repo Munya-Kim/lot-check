@@ -25,13 +25,17 @@ data, then run app.js's code in the page and check a checksum of the pasted code
 The owner's real saved cars are never touched this way.
 
 ## Backlog (top = next)
-1. Search radius setting for Marketplace. Check first which input each actor accepts (Marketplace URL
-   `radius` param for apify~, and memo23's input schema) before building it; don't guess.
-2. Export saved cars as CSV / share one car's price summary.
-3. Clearer offline / no-key states for first-time users (short setup guide on first open).
-4. Show the price-history trend in the Saved list too (small ▼/▲ next to the price), now that pulls are kept.
-5. Testing: a tiny test page (built from index.html + app.js with a localStorage shim) could live in a
+1. Clearer offline / no-key states for first-time users (short setup guide on first open). Today a scan with no key
+   saves the car but never says why there is no price.
+2. Export all saved cars as CSV (sharing one car is done).
+3. Testing: a tiny test page (built from index.html + app.js with a localStorage shim) could live in a
    `tests/` folder so each run doesn't rebuild it by hand.
+
+## Looked into, not building
+- 2026-12-25 Search radius setting: it would do nothing. memo23's `radiusKm` docs say Facebook's logged-out search
+  ignores the radius (5 km and 805 km return the same listings); the official actor has no radius input, only the URL.
+  memo23 can drop far listings afterwards (`preciseLocation`, `locationResultsMode`), but that needs a paid test
+  (maybe fewer listings, maybe extra page fees), so only try it if the owner reports far-away listings.
 
 ## UI/UX backlog (Wednesday design run, most useful first)
 1. Dark mode: the chosen Buy / Maybe / Pass button is white text on a light green / amber / red. Too little
@@ -52,6 +56,8 @@ The owner's real saved cars are never touched this way.
   median when miles can't be used. Do not base it on the average.
 
 ## Changelog
+- 2026-12-25 "Share this price" button under the miles panel: opens the phone's share menu (or copies the text) with the average, low / median / high, similar-miles price and pull date. Leaves out the bid / offer limit, your max, notes and VIN, since it may go to the seller.
+- 2026-12-25 Saved list shows a small down / up arrow next to the average when it moved since the last pull. No calculation changed.
 - 2026-12-23 UI: the average asking price is now the one big number, with "Bid up to" / "Offer up to" right under it (it used to sit below the miles panel and chart, off screen). Low / Median / High moved to a smaller row below, which also stops the prices overlapping on narrow phones. The Saved list shows the same average, labelled "avg". No calculation changed.
 - 2026-12-21 One line under the prices says what isn't counted and why ("Not counted: 2 Raptors, 1 duplicate, 1 under $1,000").
 - 2026-12-21 Refresh remembers the previous pull: under the average, "Last pull 3 d ago: average $24,300 of 7 · now ▼ $650 lower". Up to 5 past pulls kept per car (new optional fields `hist`, `pulledAt`; old saved cars still load).

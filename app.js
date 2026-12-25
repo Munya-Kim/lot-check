@@ -373,10 +373,28 @@ function hiddenLine(c) {
   return parts.length ? `Not counted: ${esc(parts.join(', '))}. Tap a crossed-out price to count it.` : '';
 }
 // Compare with the pull before this one (kept up to 7 days with the car).
+const moved = (c, v) => c.hist?.[0] ? Math.round((v.avg - c.hist[0].avg) / 50) * 50 : 0;   // $ change in the average since then
 function histLine(c, v) {
   const h = c.hist?.[0]; if (!h) return '';
-  const d = Math.round((v.avg - h.avg) / 50) * 50;
+  const d = moved(c, v);
   return `<p class="hist">Last pull ${esc(ago(h.at))}: average ${money(Math.round(h.avg / 50) * 50)} of ${esc(h.n)} · ${d ? `now <b>${d < 0 ? '▼ ' + money(-d) + ' lower' : '▲ ' + money(d) + ' higher'}</b>` : 'no real change'}</p>`;
+}
+// Plain-text price summary to send to someone. Leaves out the bid / offer limit, your max, notes and VIN: it may go to the seller.
+function shareText(c) {
+  const v = value(c); if (!v) return '';
+  const cm = +c.miles, at = c.pulledAt || c.fetch?.at, web = live(c).some(l => !l.m), r50 = n => money(Math.round(n / 50) * 50);
+  return [title(c) + (cm ? ` · ${cm.toLocaleString('en-US')} mi` : ''),
+    `Average asking price${web ? ' on Facebook Marketplace' : ''}: ${r50(v.avg)} (${v.n} listing${v.n > 1 ? 's' : ''})`,
+    v.n > 1 && `Low ${money(v.lo)} · Median ${money(v.med)} · High ${money(v.hi)}`,
+    v.how !== 'median' && `Similar miles: about ${money(v.base)}`,
+    web && at && `Prices from ${new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`].filter(Boolean).join('\n');
+}
+async function shareCar() {
+  const text = current && shareText(current); if (!text) return;
+  try {
+    if (navigator.share) await navigator.share({ text });
+    else { await navigator.clipboard.writeText(text); toast('Price copied. Paste it in a message'); }
+  } catch (e) { if (e.name !== 'AbortError') toast("Couldn't share on this phone"); }   // AbortError: you closed the share menu
 }
 function drawChart(v, cm) {
   const svg = $('mChart'), pts = v.pts; svg.classList.toggle('hide', pts.length < 3); if (pts.length < 3) return;
@@ -405,11 +423,11 @@ function renderList() {
   $('empty').classList.toggle('hide', all.length > 0);
   $('filter').classList.toggle('hide', all.length < 6);
   $('list').innerHTML = shown.map(c => {
-    const v = value(c), s = c.fetch?.s;
+    const v = value(c), s = c.fetch?.s, d = v ? moved(c, v) : 0;
     const right = v ? 'avg ' + money(Math.round(v.avg / 50) * 50) : s === 'run' ? 'pulling…' : s === 'queued' ? 'queued' : s === 'err' ? 'error' : s === 'done' ? 'no match' : '—';
     return `<li data-id="${esc(c.id)}"><span class="dot ${esc(c.verdict || '')}"></span>
       <span class="t"><b>${esc(title(c))}</b><span>${esc([auc() && c.lot && 'Lot ' + c.lot, c.miles && kmi(+c.miles), c.vin ? '…' + c.vin.slice(-6) : 'typed'].filter(Boolean).join(' · '))}</span></span>
-      <span class="p">${esc(right)}<span>${c.myMax ? 'max ' + money(+c.myMax) : v ? (auc() ? 'bid ≤ ' : 'offer ≤ ') + money(suggest(v.base)) : ''}</span></span></li>`;
+      <span class="p">${esc(right)}${d ? `<i title="${money(Math.abs(d))} ${d < 0 ? 'lower' : 'higher'} than the last pull">${d < 0 ? '▼' : '▲'}</i>` : ''}<span>${c.myMax ? 'max ' + money(+c.myMax) : v ? (auc() ? 'bid ≤ ' : 'offer ≤ ') + money(suggest(v.base)) : ''}</span></span></li>`;
   }).join('');
 }
 let tt; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2200); }
@@ -526,6 +544,7 @@ $('photo').onchange = async e => {
 
 // ---------- events ----------
 $('form').onsubmit = e => { e.preventDefault(); lookup($('q').value, false); };
+$('shareBtn').onclick = shareCar;
 $('pullBtn').onclick = () => { if (current) enqueue([current.id]); };
 $('pform').onsubmit = e => {
   e.preventDefault(); if (!current) return;
