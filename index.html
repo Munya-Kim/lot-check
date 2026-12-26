@@ -46,7 +46,7 @@ label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
 .links a{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:12px;text-decoration:none;font-weight:700;text-align:center;padding:0 10px}
 .fb{background:#1877f2;color:#fff}
 .status{display:flex;align-items:center;gap:10px;margin-top:12px;padding:12px;border-radius:12px;background:var(--bg);font-weight:600}
-.status.err{color:var(--bad)}
+.status.err{color:var(--bad)}.status.ok{padding:0;margin-top:8px;background:none;font-size:13px;font-weight:400;color:var(--mute)}
 .spin{width:18px;height:18px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--acc);animation:sp 1s linear infinite;flex:none}
 @keyframes sp{to{transform:rotate(360deg)}}
 .readout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;margin-top:12px}
@@ -73,7 +73,6 @@ label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
 .mchart .ax{stroke:var(--line)}.mchart text{fill:var(--mute)}
 .mchart .d{fill:var(--ink);opacity:.7}.mchart .tr{stroke:var(--mute);stroke-width:1.5;stroke-dasharray:4 3}
 .mchart .car{stroke:var(--acc);stroke-width:2}.mchart .cd{fill:var(--acc);stroke:var(--card);stroke-width:2}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .chip{font-variant-numeric:tabular-nums;min-height:44px;padding:0 10px;font-weight:600;font-size:14px}
 .chip.x{text-decoration:line-through;color:var(--mute);font-weight:400}
 .chip.m{border-style:dashed}
@@ -90,8 +89,8 @@ label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
 .list .p{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.list .p span{display:block;font-size:13px;color:var(--mute)}
 .list .p i{font-style:normal;font-size:12px;color:var(--mute);margin-left:4px}
 .lst{list-style:none;margin:8px 0 0;padding:0;font-size:14px}
-.lst li{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
-.lst a{flex:1;color:inherit}.lst b{font-variant-numeric:tabular-nums;white-space:nowrap}.lst .x{color:var(--mute);text-decoration:line-through}
+.lst li{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+.lst a{flex:1;color:inherit;overflow-wrap:anywhere}.lst .chip{flex:none;min-width:84px}.lst .x{color:var(--mute);text-decoration:line-through}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--line);flex:none}
 .dot.buy{background:var(--ok)}.dot.maybe{background:var(--warn)}.dot.pass{background:var(--bad)}
 .bar{height:8px;border-radius:4px;background:var(--bg);overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;background:var(--acc);width:0}
@@ -99,7 +98,9 @@ label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
 .err{color:var(--bad);font-size:14px;margin:8px 0 0}
 .hide{display:none!important}
 .private .auc{display:none!important}.private .lotgrid{grid-template-columns:minmax(0,1fr)}
-details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;justify-content:space-between}
+summary::after{content:"";width:8px;height:8px;margin:0 6px;border:solid var(--mute);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);flex:none}
+details[open]>summary::after{transform:translateY(2px) rotate(225deg)}
 #scan{position:fixed;inset:0;background:#000;z-index:10;display:flex;flex-direction:column}
 #reader{flex:1;overflow:hidden}#reader video{width:100%!important;height:100%!important;object-fit:cover}
 #scan .sbar{display:flex;gap:8px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#000}
@@ -160,8 +161,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
       <div class="row"><button type="button" id="shareBtn" style="flex:1">Share this price</button></div>
     </div>
 
-    <div class="chips" id="chips"></div>
-    <details id="lstWrap" class="hide"><summary id="lstSum">See listings</summary><ul class="lst" id="lst"></ul></details>
+    <details id="lstWrap" class="hide"><summary id="lstSum">See listings</summary><p class="note" id="lstTip" style="margin:0"></p><ul class="lst" id="lst"></ul></details>
 
     <div class="links">
       <a class="fb" id="fbLink" target="_blank" rel="noopener">Open in Facebook Marketplace</a>

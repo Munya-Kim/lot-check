@@ -24,6 +24,9 @@ data, then run app.js's code in the page and check a checksum of the pasted code
 (length + sum of charCode × (i mod 9973 + 1), mod 2147483647, over app.js with non-ASCII as \uXXXX).
 The owner's real saved cars are never touched this way.
 
+Pictures while the Browser pane is hidden come out grey. Worked on 2026-12-26: headless Edge (`msedge --headless --screenshot --user-data-dir=<temp folder>`) on
+a throwaway page holding the test page in 320px and 375px iframes.
+
 ## Backlog (top = next)
 1. Clearer offline / no-key states for first-time users (short setup guide on first open). Today a scan with no key
    saves the car but never says why there is no price.
@@ -38,13 +41,11 @@ The owner's real saved cars are never touched this way.
   (maybe fewer listings, maybe extra page fees), so only try it if the owner reports far-away listings.
 
 ## UI/UX backlog (Wednesday design run, most useful first)
-1. The price chips fill more than a screen on a car with 20+ listings, pushing Refresh, notes and Buy / Maybe / Pass far
-   down, and "See listings" repeats the same prices. Consider one section for both (keep tap-to-count and hand-added prices).
-2. "11 listings pulled 1 h ago" takes a whole box above the average. Make it a small line once prices are in.
-3. Miles panel is long (up to 4 lines + chart). Keep "Worth about" and tuck the rest behind a "Details" tap.
-4. Saved list says only "error": say what to do ("tap to retry"). Rows can't be reached by keyboard or
+1. Miles panel is long (up to 4 lines + chart). Keep "Worth about" and tuck the rest behind a "Details" tap.
+2. Saved list says only "error": say what to do ("tap to retry"). Rows can't be reached by keyboard or
    announced as buttons, and pull progress / errors are not announced to screen readers.
-5. Long vehicle names take 4-5 lines at 320px: cap at 2 lines in the Saved list.
+3. Long vehicle names take 4-5 lines at 320px: cap at 2 lines in the Saved list.
+4. "Add a price by hand: 18500 21k" is cut off at 320px and 375px: shorten the hint text.
 
 ## Needs owner decision
 - Nothing open.
@@ -54,6 +55,7 @@ The owner's real saved cars are never touched this way.
   median when miles can't be used. Do not base it on the average.
 
 ## Changelog
+- 2026-12-26 UI: the price buttons and "See listings" are now one section, closed until tapped, so Refresh, notes and Buy / Maybe / Pass are about 630px closer on a car with 24 listings. Inside, tap a price to count it or leave it out, tap the title to open the listing. It opens by itself when nothing matches or all prices were added by hand. "24 listings pulled 1 h ago" is a small line instead of a box. Sections that open now show an arrow. No calculation changed.
 - 2026-12-25 UI: in dark mode the chosen Buy / Maybe / Pass button now has dark text (white on light green / amber / red was hard to read). Price chips are 44px tall instead of 36px, so they are easier to hit. No calculation changed.
 - 2026-12-25 "Share this price" button under the miles panel: opens the phone's share menu (or copies the text) with the average, low / median / high, similar-miles price and pull date. Leaves out the bid / offer limit, your max, notes and VIN, since it may go to the seller.
 - 2026-12-25 Saved list shows a small down / up arrow next to the average when it moved since the last pull. No calculation changed.

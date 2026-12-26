@@ -293,13 +293,14 @@ function parsePrices(s) {
 
 // ---------- rendering ----------
 const title = c => [c.year, c.make, c.model, c.trim].filter(Boolean).join(' ') || 'Unknown vehicle';
-let tick = null;
+let tick = null, lstKey = null;
 function renderStatus(c) {
   const f = c.fetch, el = $('fStatus');
   clearInterval(tick); el.className = 'status';
   if (!f || f.s === 'done') {
     el.classList.toggle('hide', !(f?.s === 'done'));
-    if (f?.s === 'done') el.innerHTML = `<span>${esc(f.n)} listings pulled ${esc(ago(f.at))}${live(c).length ? '' : '. None match this car. Tap a crossed-out price to include it'}</span>`;
+    el.classList.toggle('ok', live(c).length > 0);              // prices are in: just a small line above the average
+    if (f?.s === 'done') el.innerHTML = `<span>${esc(f.n)} listing${f.n === 1 ? '' : 's'} pulled ${esc(ago(f.at))}${live(c).length ? '' : '. None match this car. Tap a crossed-out price below to count it'}</span>`;
     $('pullBtn').textContent = f ? 'Refresh' : 'Pull prices'; $('pullBtn').disabled = false; return;
   }
   $('pullBtn').disabled = f.s !== 'err'; $('pullBtn').textContent = f.s === 'err' ? 'Try again' : 'Pulling…';
@@ -318,12 +319,14 @@ function renderCurrent() {
   renderStatus(c);
 
   const sorted = c.listings.map((l, i) => ({ ...l, i })).sort((a, b) => a.p - b.p);
-  $('chips').innerHTML = sorted.map(l => `<button type="button" class="chip${l.x ? ' x' : ''}${l.m ? ' m' : ''}" data-i="${l.i}" title="${l.m ? 'Tap to remove' : l.x ? 'Hidden: ' + esc(l.x) + '. Tap to include' : 'Tap to hide'}">${money(l.p)}${l.mi ? ' · ' + kmi(l.mi) : ''}</button>`).join('');
-  const web = sorted.filter(l => !l.m);
-  $('lstWrap').classList.toggle('hide', !web.length);
-  $('lstSum').textContent = `See ${web.length} listings`;
-  $('lst').innerHTML = web.map(l => `<li><a ${l.u ? `href="${esc(l.u)}" target="_blank" rel="noopener"` : ''} class="${l.x ? 'x' : ''}">${esc(l.t || 'Listing')}${l.mi ? ' · ' + kmi(l.mi) : ''}${l.x ? ' (' + esc(l.x) + ')' : ''}</a><b>${money(l.p)}</b></li>`).join('');
-
+  const web = sorted.filter(l => !l.m).length, hand = sorted.length - web;
+  $('lstWrap').classList.toggle('hide', !sorted.length);
+  $('lstSum').textContent = web ? `See ${web} listing${web > 1 ? 's' : ''}${hand ? ` + ${hand} by hand` : ''}` : `${hand} price${hand > 1 ? 's' : ''} added by hand`;
+  $('lstTip').textContent = [web && 'Tap a price to count it or leave it out.', hand && 'Tap a price you added by hand to remove it.'].filter(Boolean).join(' ');
+  const key = c.id + '|' + (c.pulledAt || '');                 // new car or new pull: start closed, unless nothing counts yet or it's all hand-added
+  if (key !== lstKey) { lstKey = key; $('lstWrap').open = !web || !live(c).length; }
+  $('lst').innerHTML = sorted.map(l => `<li><a ${l.u ? `href="${esc(l.u)}" target="_blank" rel="noopener"` : ''}><span class="${l.x ? 'x' : ''}">${l.m ? 'Added by hand' : esc(l.t || 'Listing')}</span>${l.mi ? ' · ' + kmi(l.mi) : ''}${l.x ? ' (' + esc(l.x) + ')' : ''}</a>` +
+    `<button type="button" class="chip${l.x ? ' x' : ''}${l.m ? ' m' : ''}" data-i="${l.i}" aria-label="${money(l.p)}, ${l.m ? 'added by hand. Remove' : l.x ? 'not counted. Count it' : 'counted. Leave it out'}">${money(l.p)}</button></li>`).join('');
   renderStats(c);
   $('myMax').value = c.myMax || ''; $('notes').value = c.notes || '';
   document.querySelectorAll('.verdict button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === c.verdict)));
@@ -370,7 +373,7 @@ const xName = (r, n) => {
 function hiddenLine(c) {
   const n = {}; for (const l of c.listings) if (l.x) n[l.x] = (n[l.x] || 0) + 1;
   const parts = Object.entries(n).sort((a, b) => b[1] - a[1]).map(([r, k]) => xName(r, k));
-  return parts.length ? `Not counted: ${esc(parts.join(', '))}. Tap a crossed-out price to count it.` : '';
+  return parts.length ? `Not counted: ${esc(parts.join(', '))}. Open the listings to count one.` : '';
 }
 // Compare with the pull before this one (kept up to 7 days with the car).
 const moved = (c, v) => c.hist?.[0] ? Math.round((v.avg - c.hist[0].avg) / 50) * 50 : 0;   // $ change in the average since then
@@ -551,11 +554,12 @@ $('pform').onsubmit = e => {
   const add = parsePrices($('pin').value); if (!add.length) return;
   current.listings.push(...add.map(p => ({ p, m: 1 }))); $('pin').value = ''; touch(current); renderCurrent();
 };
-$('chips').onclick = e => {
+$('lst').onclick = e => {
   const b = e.target.closest('.chip'); if (!b || !current) return;
   const l = current.listings[+b.dataset.i];
   if (l.m) current.listings.splice(+b.dataset.i, 1); else { l.k = l.x ? 1 : 0; l.x = l.x ? '' : 'hidden by you'; }   // k: you chose to count it
   touch(current); renderCurrent();
+  if (!l.m) $('lst').querySelector(`[data-i="${b.dataset.i}"]`)?.focus({ preventScroll: true });   // the row was redrawn: keep your place
 };
 $('myMax').oninput = () => { if (current) { current.myMax = $('myMax').value.replace(/\D/g, ''); touch(current); } };
 $('cMiles').oninput = () => {
