@@ -69,6 +69,7 @@ label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
 .milout{font-size:14px;margin-top:8px}.milout:empty{display:none}
 .milout b{font-variant-numeric:tabular-nums}.milout .big2{font-size:22px;color:var(--acc)}
 .milout p{margin:2px 0;color:var(--mute)}
+#milMore summary{font-size:14px;margin-bottom:-8px}#milMore .milout{margin-top:4px}
 .mchart{display:block;width:100%;height:auto;margin-top:8px;color:var(--ink);font:10px system-ui,sans-serif}
 .mchart .ax{stroke:var(--line)}.mchart text{fill:var(--mute)}
 .mchart .d{fill:var(--ink);opacity:.7}.mchart .tr{stroke:var(--mute);stroke-width:1.5;stroke-dasharray:4 3}
@@ -83,9 +84,10 @@ label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
 .verdict button[aria-pressed=true][data-v=maybe]{background:var(--warn);color:var(--on);border-color:transparent}
 .verdict button[aria-pressed=true][data-v=pass]{background:var(--bad);color:var(--on);border-color:transparent}
 .list{list-style:none;margin:0;padding:0}
-.list li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.list li{border-top:1px solid var(--line)}
+.list button{display:flex;gap:10px;align-items:center;width:100%;padding:10px 0;border:0;border-radius:6px;background:none;text-align:left;font-weight:400;line-height:1.45}
 .list li:first-child{border-top:0}
-.list .t{flex:1}.list .t b{display:block;line-height:1.2}.list .t span{font-size:13px;color:var(--mute)}
+.list .t{flex:1}.list .t b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.2}.list .t span{font-size:13px;color:var(--mute)}
 .list .p{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.list .p span{display:block;font-size:13px;color:var(--mute)}
 .list .p i{font-style:normal;font-size:12px;color:var(--mute);margin-left:4px}
 .lst{list-style:none;margin:8px 0 0;padding:0;font-size:14px}
@@ -128,7 +130,7 @@ details[open]>summary::after{transform:translateY(2px) rotate(225deg)}
       <div class="auc"><label for="lot">Lot / run #</label><input id="lot" inputmode="numeric" placeholder="optional"></div>
       <div><label for="miles">Miles</label><input id="miles" inputmode="numeric" placeholder="optional"></div>
     </div>
-    <p class="err hide" id="err"></p>
+    <p class="err hide" id="err" role="alert"></p>
   </section>
 
   <section class="card hide" id="cur">
@@ -136,7 +138,7 @@ details[open]>summary::after{transform:translateY(2px) rotate(225deg)}
     <p class="sub" id="vSub"></p>
     <div id="vTags"></div>
 
-    <div class="status hide" id="fStatus"></div>
+    <div class="status hide" id="fStatus" role="status"></div>
 
     <div id="stats" class="hide">
       <p class="hero"><span id="sCnt"></span> <b id="sMean"></b></p>
@@ -156,7 +158,10 @@ details[open]>summary::after{transform:translateY(2px) rotate(225deg)}
           <input id="cMiles" inputmode="numeric" placeholder="e.g. 85000" autocomplete="off">
         </div>
         <div id="milOut" class="milout"></div>
-        <svg id="mChart" class="mchart hide" viewBox="0 0 320 150" role="img" aria-label="Asking price against miles"></svg>
+        <details id="milMore" class="hide"><summary>How miles change the price</summary>
+          <div id="milInfo" class="milout"></div>
+          <svg id="mChart" class="mchart hide" viewBox="0 0 320 150" role="img" aria-label="Asking price against miles"></svg>
+        </details>
       </div>
       <div class="row"><button type="button" id="shareBtn" style="flex:1">Share this price</button></div>
     </div>

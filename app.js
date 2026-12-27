@@ -305,8 +305,10 @@ function renderStatus(c) {
   }
   $('pullBtn').disabled = f.s !== 'err'; $('pullBtn').textContent = f.s === 'err' ? 'Try again' : 'Pulling…';
   if (f.s === 'err') { el.classList.add('err'); el.textContent = f.msg; return; }
-  const draw = () => { el.innerHTML = `<span class="spin"></span><span>${f.s === 'queued' ? 'Waiting in line…' : `Pulling Marketplace prices… ${Math.round((Date.now() - f.start) / 1000)}s`}</span>`; };
-  draw(); if (f.s === 'run') tick = setInterval(draw, 1000);
+  el.innerHTML = `<span class="spin"></span><span>${f.s === 'queued' ? 'Waiting in line…' : 'Pulling Marketplace prices… <span aria-hidden="true"></span>'}</span>`;
+  if (f.s !== 'run') return;
+  const sec = el.querySelector('[aria-hidden]'), draw = () => { sec.textContent = Math.round((Date.now() - f.start) / 1000) + 's'; };   // only the seconds change, so screen readers say it once
+  draw(); tick = setInterval(draw, 1000);
 }
 function ago(t) { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; }
 
@@ -346,16 +348,16 @@ function renderStats(c) {
   if (document.activeElement !== $('cMiles')) $('cMiles').value = c.miles ? (+c.miles).toLocaleString('en-US') : '';
 
   const cm = +c.miles, mm = stats(v.pts.map(l => l.mi)), per10 = v.slope != null ? Math.round(-v.slope * 10000 / 50) * 50 : null;
-  const lines = [];
+  const lines = [], more = [];                                   // more: behind "How miles change the price"
   if (v.how === 'miles') lines.push(`<div>Worth about <b class="big2">${money(v.adj)}</b> at ${kmi(cm)}</div>`);
   else if (v.how === 'near') lines.push(`<div>Worth about <b class="big2">${money(v.base)}</b>, from ${v.near.n} listings within 25k mi</div>`);
-  if (mm) lines.push(`<p>${v.pts.length} of ${v.n} listings show miles · typical ${kmi(Math.round(mm.med))} (${kmi(mm.lo)}–${kmi(mm.hi)})</p>`);
-  if (per10) lines.push(`<p>Each 10k miles ≈ <b>−${money(per10)}</b> in asking price</p>`);
-  else if (v.pts.length >= 5) lines.push('<p>No clear mileage effect in these listings</p>');
-  if (MI_OK(cm) && mm) lines.push(`<p>This car is ${cm < mm.med ? kmi(Math.round(mm.med - cm)) + ' below' : kmi(Math.round(cm - mm.med)) + ' above'} typical${v.near?.n ? ` · ${v.near.n} within 25k mi, median ${money(v.near.med)}` : ' · none within 25k mi'}</p>`);
+  if (mm) more.push(`<p>${v.pts.length} of ${v.n} listings show miles · typical ${kmi(Math.round(mm.med))} (${kmi(mm.lo)}–${kmi(mm.hi)})</p>`);
+  if (per10) more.push(`<p>Each 10k miles ≈ <b>−${money(per10)}</b> in asking price</p>`);
+  else if (v.pts.length >= 5) more.push('<p>No clear mileage effect in these listings</p>');
+  if (MI_OK(cm) && mm) more.push(`<p>This car is ${cm < mm.med ? kmi(Math.round(mm.med - cm)) + ' below' : kmi(Math.round(cm - mm.med)) + ' above'} typical${v.near?.n ? ` · ${v.near.n} within 25k mi, median ${money(v.near.med)}` : ' · none within 25k mi'}</p>`);
   if (!MI_OK(cm) && v.pts.length >= 3) lines.push('<p>Enter this car\'s miles to adjust the price.</p>');
   if (!v.pts.length) lines.push('<p>These listings don\'t show miles, so the price can\'t be adjusted.</p>');
-  $('milOut').innerHTML = lines.join('');
+  $('milOut').innerHTML = lines.join(''); $('milInfo').innerHTML = more.join(''); $('milMore').classList.toggle('hide', !more.length);
   drawChart(v, cm);
 
   $('sMax').textContent = money(suggest(v.base));
@@ -425,13 +427,15 @@ function renderList() {
   $('count').textContent = `${all.length} saved`;
   $('empty').classList.toggle('hide', all.length > 0);
   $('filter').classList.toggle('hide', all.length < 6);
+  const at = document.activeElement?.closest?.('#list button')?.dataset.id;   // the list is redrawn: keep keyboard focus on the same car
   $('list').innerHTML = shown.map(c => {
     const v = value(c), s = c.fetch?.s, d = v ? moved(c, v) : 0;
-    const right = v ? 'avg ' + money(Math.round(v.avg / 50) * 50) : s === 'run' ? 'pulling…' : s === 'queued' ? 'queued' : s === 'err' ? 'error' : s === 'done' ? 'no match' : '—';
-    return `<li data-id="${esc(c.id)}"><span class="dot ${esc(c.verdict || '')}"></span>
+    const right = v ? 'avg ' + money(Math.round(v.avg / 50) * 50) : s === 'run' ? 'pulling…' : s === 'queued' ? 'queued' : s === 'err' ? 'no price' : s === 'done' ? 'no match' : '—';
+    return `<li><button type="button" data-id="${esc(c.id)}"><span class="dot ${esc(c.verdict || '')}"${c.verdict ? ` role="img" aria-label="${esc(tc(c.verdict))}"` : ''}></span>
       <span class="t"><b>${esc(title(c))}</b><span>${esc([auc() && c.lot && 'Lot ' + c.lot, c.miles && kmi(+c.miles), c.vin ? '…' + c.vin.slice(-6) : 'typed'].filter(Boolean).join(' · '))}</span></span>
-      <span class="p">${esc(right)}${d ? `<i title="${money(Math.abs(d))} ${d < 0 ? 'lower' : 'higher'} than the last pull">${d < 0 ? '▼' : '▲'}</i>` : ''}<span>${c.myMax ? 'max ' + money(+c.myMax) : v ? (auc() ? 'bid ≤ ' : 'offer ≤ ') + money(suggest(v.base)) : ''}</span></span></li>`;
+      <span class="p">${esc(right)}${d ? `<i title="${money(Math.abs(d))} ${d < 0 ? 'lower' : 'higher'} than the last pull">${d < 0 ? '▼' : '▲'}</i>` : ''}<span>${c.myMax ? 'max ' + money(+c.myMax) : v ? (auc() ? 'bid ≤ ' : 'offer ≤ ') + money(suggest(v.base)) : s === 'err' ? 'tap to see why' : ''}</span></span></button></li>`;
   }).join('');
+  if (at) [...$('list').querySelectorAll('button')].find(b => b.dataset.id === at)?.focus({ preventScroll: true });
 }
 let tt; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2200); }
 function showErr(m) { $('err').textContent = m; $('err').classList.toggle('hide', !m); }
@@ -573,7 +577,7 @@ document.querySelector('.verdict').onclick = e => {
   const b = e.target.closest('button'); if (!b || !current) return;
   current.verdict = current.verdict === b.dataset.v ? '' : b.dataset.v; touch(current); renderCurrent();
 };
-$('list').onclick = e => { const li = e.target.closest('li'); if (li && cars[li.dataset.id]) show(cars[li.dataset.id]); };
+$('list').onclick = e => { const b = e.target.closest('button'); if (b && cars[b.dataset.id]) show(cars[b.dataset.id]); };
 $('filter').oninput = renderList;
 let armed = false;
 $('clearAll').onclick = () => {

@@ -41,11 +41,10 @@ a throwaway page holding the test page in 320px and 375px iframes.
   (maybe fewer listings, maybe extra page fees), so only try it if the owner reports far-away listings.
 
 ## UI/UX backlog (Wednesday design run, most useful first)
-1. Miles panel is long (up to 4 lines + chart). Keep "Worth about" and tuck the rest behind a "Details" tap.
-2. Saved list says only "error": say what to do ("tap to retry"). Rows can't be reached by keyboard or
-   announced as buttons, and pull progress / errors are not announced to screen readers.
-3. Long vehicle names take 4-5 lines at 320px: cap at 2 lines in the Saved list.
-4. "Add a price by hand: 18500 21k" is cut off at 320px and 375px: shorten the hint text.
+1. "Add a price by hand: 18500 21k" is cut off at 320px and 375px, and "VIN or 2019 Ford F-150 XLT" at 320px:
+   shorten the hint texts.
+2. Saved list: a car that was never pulled shows only "—". Say "not pulled yet".
+3. Saved list at 320px: the VIN ending can split after its "…" onto a second line. Keep it in one piece.
 
 ## Needs owner decision
 - Nothing open.
@@ -55,6 +54,7 @@ a throwaway page holding the test page in 320px and 375px iframes.
   median when miles can't be used. Do not base it on the average.
 
 ## Changelog
+- 2026-12-27 UI: the miles panel keeps "Worth about $X at 85k mi" and folds the rest (typical miles, $ per 10k miles, chart) under "How miles change the price", so Share, listings, Refresh and Buy / Maybe / Pass are about 200px closer. Once opened it stays open from car to car until you close the app. Saved list: a failed pull says "no price, tap to see why" instead of "error", and long names stop at 2 lines. Screen readers now announce saved cars as buttons, and pull progress and errors. No calculation changed.
 - 2026-12-26 UI: the price buttons and "See listings" are now one section, closed until tapped, so Refresh, notes and Buy / Maybe / Pass are about 630px closer on a car with 24 listings. Inside, tap a price to count it or leave it out, tap the title to open the listing. It opens by itself when nothing matches or all prices were added by hand. "24 listings pulled 1 h ago" is a small line instead of a box. Sections that open now show an arrow. No calculation changed.
 - 2026-12-25 UI: in dark mode the chosen Buy / Maybe / Pass button now has dark text (white on light green / amber / red was hard to read). Price chips are 44px tall instead of 36px, so they are easier to hit. No calculation changed.
 - 2026-12-25 "Share this price" button under the miles panel: opens the phone's share menu (or copies the text) with the average, low / median / high, similar-miles price and pull date. Leaves out the bid / offer limit, your max, notes and VIN, since it may go to the seller.
