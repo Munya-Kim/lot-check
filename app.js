@@ -204,10 +204,23 @@ async function scrape(c) {
 
 // ---------- pull queue (3 at a time) ----------
 const queue = []; let active = 0; const batch = { total: 0, done: 0 };
+const setupNeed = () => keyProblem() ? 'token' : !cityslug() ? 'city' : '';   // the Settings box still to fill before prices can be pulled
+function openSetup() {
+  const k = setupNeed(); $('setCard').open = true;
+  if (k === 'token') $('keyInfo').textContent = keyProblem();
+  $(k || 'setCard').scrollIntoView({ block: 'center' }); if (k) $(k).focus({ preventScroll: true });
+}
 function canPull() {
-  if (keyProblem()) { toast(keyProblem()); $('keyInfo').textContent = keyProblem(); $('setCard').open = true; return false; }
-  if (!cityslug()) { toast('Set your Marketplace city in Settings'); $('setCard').open = true; return false; }
-  return true;
+  const k = setupNeed(); if (!k) return true;
+  toast(k === 'token' ? keyProblem() : 'Set your Marketplace city in Settings'); openSetup(); return false;
+}
+// First-time guide. Shown or hidden only on open and on a lookup, so the page doesn't jump while you type in Settings.
+function renderSetup(place) {
+  const k = setupNeed();
+  $('suKey').classList.toggle('ok', !keyProblem()); $('suCity').classList.toggle('ok', !!cityslug());
+  $('suGo').textContent = k === 'token' ? 'Add the key in Settings' : 'Add the city in Settings'; $('suGo').classList.toggle('hide', !k);
+  $('suNote').textContent = k ? 'Until then you can still scan and save cars, open Marketplace and add prices by hand.' : 'All set. Scan or type a car to see its average price.';
+  if (place) $('setup').classList.toggle('hide', !k);
 }
 function enqueue(ids, quiet) {
   if (!canPull()) return;
@@ -229,6 +242,11 @@ async function pull(id) {
   const prevAt = c.pulledAt || c.fetch?.at || c.updated;   // when the prices on screen were pulled
   c.fetch = { s: 'run', start: Date.now() }; saveAll(); if (current?.id === id) renderCurrent();
   try {
+    if (c.vin && c.offline && !c.model) {                        // saved without the model (no signal): look it up now, or the search would average every car of that make
+      const info = await decodeVin(c.vin); if (!cars[id]) return;
+      if (info.offline) throw new Error("Couldn't look up this VIN's model, so there is no price yet. Check signal and try again, or type the year, make and model");
+      Object.assign(c, info, { listings: c.listings.filter(l => l.m), hist: [] }); saveAll(); if (current?.id === id) renderCurrent();
+    }
     const items = await scrape(c);
     if (!cars[id]) return;
     const got = toListings(items, c), old = value(c);
@@ -297,6 +315,11 @@ let tick = null, lstKey = null;
 function renderStatus(c) {
   const f = c.fetch, el = $('fStatus');
   clearInterval(tick); el.className = 'status';
+  if (!f && !live(c).length) {                                   // saved but never pulled: say why there is no price
+    const k = setupNeed();
+    el.innerHTML = `<span style="flex:1">${k === 'token' ? 'No price yet. Prices need a working Apify key' : k ? 'No price yet. Set your Marketplace city first' : 'No price yet. Tap Pull prices'}</span>${k ? '<button type="button">Settings</button>' : ''}`;
+    $('pullBtn').textContent = 'Pull prices'; $('pullBtn').disabled = false; return;
+  }
   if (!f || f.s === 'done') {
     el.classList.toggle('hide', !(f?.s === 'done'));
     el.classList.toggle('ok', live(c).length > 0);              // prices are in: just a small line above the average
@@ -430,7 +453,7 @@ function renderList() {
   const at = document.activeElement?.closest?.('#list button')?.dataset.id;   // the list is redrawn: keep keyboard focus on the same car
   $('list').innerHTML = shown.map(c => {
     const v = value(c), s = c.fetch?.s, d = v ? moved(c, v) : 0;
-    const right = v ? 'avg ' + money(Math.round(v.avg / 50) * 50) : s === 'run' ? 'pulling…' : s === 'queued' ? 'queued' : s === 'err' ? 'no price' : s === 'done' ? 'no match' : '—';
+    const right = v ? 'avg ' + money(Math.round(v.avg / 50) * 50) : s === 'run' ? 'pulling…' : s === 'queued' ? 'queued' : s === 'err' ? 'no price' : s === 'done' ? 'no match' : 'not pulled yet';
     return `<li><button type="button" data-id="${esc(c.id)}"><span class="dot ${esc(c.verdict || '')}"${c.verdict ? ` role="img" aria-label="${esc(tc(c.verdict))}"` : ''}></span>
       <span class="t"><b>${esc(title(c))}</b><span>${esc([auc() && c.lot && 'Lot ' + c.lot, c.miles && kmi(+c.miles), c.vin ? '…' + c.vin.slice(-6) : 'typed'].filter(Boolean).join(' · '))}</span></span>
       <span class="p">${esc(right)}${d ? `<i title="${money(Math.abs(d))} ${d < 0 ? 'lower' : 'higher'} than the last pull">${d < 0 ? '▼' : '▲'}</i>` : ''}<span>${c.myMax ? 'max ' + money(+c.myMax) : v ? (auc() ? 'bid ≤ ' : 'offer ≤ ') + money(suggest(v.base)) : s === 'err' ? 'tap to see why' : ''}</span></span></button></li>`;
@@ -445,6 +468,7 @@ const show = c => { current = c; renderCurrent(); $('cur').scrollIntoView({ beha
 async function lookup(raw, fromScan) {
   showErr('');
   const s = String(raw).trim(); if (!s) return;
+  renderSetup(true);
   const typedVin = s.toUpperCase().replace(/\s/g, '');
   const vin = fromScan ? cleanScan(s) : (vinOk(typedVin) ? typedVin : null);
   if (fromScan && !vin) { showErr('That barcode is not a VIN. Try the other label, or type it.'); return; }
@@ -463,7 +487,7 @@ async function lookup(raw, fromScan) {
     c = cars[id] = newCar(id, vin, info, lot, miles);
     touch(c); show(c);
   }
-  if (settings.auto === '1' && !c.fetch && !live(c).length && !keyProblem()) enqueue([id]);
+  if (settings.auto === '1' && !c.fetch && !live(c).length && !setupNeed()) enqueue([id]);
 }
 
 // ---------- run list ----------
@@ -552,6 +576,8 @@ $('photo').onchange = async e => {
 // ---------- events ----------
 $('form').onsubmit = e => { e.preventDefault(); lookup($('q').value, false); };
 $('shareBtn').onclick = shareCar;
+$('suGo').onclick = openSetup;
+$('fStatus').onclick = e => { if (e.target.closest('button')) openSetup(); };
 $('pullBtn').onclick = () => { if (current) enqueue([current.id]); };
 $('pform').onsubmit = e => {
   e.preventDefault(); if (!current) return;
@@ -607,7 +633,7 @@ $('testKey').onclick = async () => {
 for (const k of ['mode', 'token', 'scraper', 'city', 'spread', 'per', 'auto', 'variants', 'margin', 'fees']) {
   $(k).value = settings[sk(k)];
   $(k).oninput = $(k).onchange = () => { settings[sk(k)] = $(k).value; save(SKEY, settings); if (k === 'variants') reVariants(); if (k === 'mode') { $('margin').value = mg(); $('fees').value = fe(); }
-    if (k === 'token') $('keyInfo').textContent = keyClean() ? keyProblem() || 'Key looks right. Tap Test to check it.' : ''; $('costEach').textContent = money0(costPer()); applyMode(); if (current) renderCurrent(); renderList(); };
+    if (k === 'token') $('keyInfo').textContent = keyClean() ? keyProblem() || 'Key looks right. Tap Test to check it.' : ''; $('costEach').textContent = money0(costPer()); applyMode(); renderSetup(); if (current) renderCurrent(); renderList(); };
 }
 // Auction vs private seller: private hides the run list and lot #, and talks about offers instead of bids.
 function applyMode() {
@@ -619,7 +645,7 @@ $('costEach').textContent = money0(costPer());
 
 // ---------- start ----------
 const gone = purge();
-save(KEY, cars); renderList(); renderCurrent();
+save(KEY, cars); renderList(); renderCurrent(); renderSetup(true);
 if (gone) toast(`${gone} car${gone > 1 ? 's' : ''} older than a week cleared`);
 setInterval(() => { if (purge()) { if (current && !cars[current.id]) current = null; renderList(); renderCurrent(); } }, 60 * 60 * 1000);
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});

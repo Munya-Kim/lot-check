@@ -28,11 +28,10 @@ Pictures while the Browser pane is hidden come out grey. Worked on 2026-12-26: h
 a throwaway page holding the test page in 320px and 375px iframes.
 
 ## Backlog (top = next)
-1. Clearer offline / no-key states for first-time users (short setup guide on first open). Today a scan with no key
-   saves the car but never says why there is no price.
-2. Export all saved cars as CSV (sharing one car is done).
-3. Testing: a tiny test page (built from index.html + app.js with a localStorage shim) could live in a
+1. Export all saved cars as CSV (sharing one car is done).
+2. Testing: a tiny test page (built from index.html + app.js with a localStorage shim) could live in a
    `tests/` folder so each run doesn't rebuild it by hand.
+3. Run list: cars whose VIN lookup failed could be retried together with one tap (today: Try again on each car).
 
 ## Looked into, not building
 - 2026-12-25 Search radius setting: it would do nothing. memo23's `radiusKm` docs say Facebook's logged-out search
@@ -43,8 +42,7 @@ a throwaway page holding the test page in 320px and 375px iframes.
 ## UI/UX backlog (Wednesday design run, most useful first)
 1. "Add a price by hand: 18500 21k" is cut off at 320px and 375px, and "VIN or 2019 Ford F-150 XLT" at 320px:
    shorten the hint texts.
-2. Saved list: a car that was never pulled shows only "—". Say "not pulled yet".
-3. Saved list at 320px: the VIN ending can split after its "…" onto a second line. Keep it in one piece.
+2. Saved list at 320px: the VIN ending can split after its "…" onto a second line. Keep it in one piece.
 
 ## Needs owner decision
 - Nothing open.
@@ -54,6 +52,8 @@ a throwaway page holding the test page in 320px and 375px iframes.
   median when miles can't be used. Do not base it on the average.
 
 ## Changelog
+- 2026-12-28 First-time guide: until the Apify key and Marketplace city are set, a short two-step card shows what is missing, with a button that jumps to the right box in Settings. A saved car with no price now says why (needs a key, needs a city, or tap Pull prices), and the Saved list says "not pulled yet" instead of a dash.
+- 2026-12-28 Fix: if a VIN was saved without its model (no signal, or the VIN service was down), pulling prices searched only "2018 Ford" and averaged every Ford. The pull now looks the model up first and drops prices from such a search; if the lookup still fails it says so and doesn't spend Apify credit. The average formula is unchanged.
 - 2026-12-27 UI: the miles panel keeps "Worth about $X at 85k mi" and folds the rest (typical miles, $ per 10k miles, chart) under "How miles change the price", so Share, listings, Refresh and Buy / Maybe / Pass are about 200px closer. Once opened it stays open from car to car until you close the app. Saved list: a failed pull says "no price, tap to see why" instead of "error", and long names stop at 2 lines. Screen readers now announce saved cars as buttons, and pull progress and errors. No calculation changed.
 - 2026-12-26 UI: the price buttons and "See listings" are now one section, closed until tapped, so Refresh, notes and Buy / Maybe / Pass are about 630px closer on a car with 24 listings. Inside, tap a price to count it or leave it out, tap the title to open the listing. It opens by itself when nothing matches or all prices were added by hand. "24 listings pulled 1 h ago" is a small line instead of a box. Sections that open now show an arrow. No calculation changed.
 - 2026-12-25 UI: in dark mode the chosen Buy / Maybe / Pass button now has dark text (white on light green / amber / red was hard to read). Price chips are 44px tall instead of 36px, so they are easier to hit. No calculation changed.

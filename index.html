@@ -97,6 +97,10 @@ label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
 .dot.buy{background:var(--ok)}.dot.maybe{background:var(--warn)}.dot.pass{background:var(--bad)}
 .bar{height:8px;border-radius:4px;background:var(--bg);overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;background:var(--acc);width:0}
 .note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.steps{list-style:none;counter-reset:s;margin:0;padding:0}.steps li{counter-increment:s;position:relative;padding:0 0 12px 38px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;background:var(--bg);text-align:center;line-height:26px;font-weight:700;font-size:14px}
+.steps li.ok::before{content:"✓";content:"✓" / "Done";background:var(--ok);color:var(--on)}
+.steps b{display:block}.steps span{font-size:14px;color:var(--mute)}.steps a{color:inherit;display:inline-block;padding:10px 0;font-weight:600}
 .err{color:var(--bad);font-size:14px;margin:8px 0 0}
 .hide{display:none!important}
 .private .auc{display:none!important}.private .lotgrid{grid-template-columns:minmax(0,1fr)}
@@ -187,6 +191,16 @@ details[open]>summary::after{transform:translateY(2px) rotate(225deg)}
       <button type="button" data-v="pass" aria-pressed="false">Pass</button>
     </div>
     <p class="note" id="expires"></p>
+  </section>
+
+  <section class="card hide" id="setup">
+    <h2>Set up prices (once)</h2>
+    <ol class="steps">
+      <li id="suKey"><b>Get an Apify key</b><span>Apify is the service that reads Marketplace for you. Make an account there, create a token and copy the whole key.</span><br><a href="https://console.apify.com/settings/integrations" target="_blank" rel="noopener">Open Apify's key page</a></li>
+      <li id="suCity"><b>Set your Marketplace city</b><span>The word in your Marketplace address, like houston.</span></li>
+    </ol>
+    <button type="button" class="primary" id="suGo" style="width:100%"></button>
+    <p class="note" id="suNote" role="status"></p>
   </section>
 
   <section class="card">
