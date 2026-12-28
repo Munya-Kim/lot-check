@@ -40,18 +40,19 @@ a throwaway page holding the test page in 320px and 375px iframes.
   (maybe fewer listings, maybe extra page fees), so only try it if the owner reports far-away listings.
 
 ## UI/UX backlog (Wednesday design run, most useful first)
-1. "Add a price by hand: 18500 21k" is cut off at 320px and 375px, and "VIN or 2019 Ford F-150 XLT" at 320px:
-   shorten the hint texts.
-2. Saved list at 320px: the VIN ending can split after its "…" onto a second line. Keep it in one piece.
+1. Saved list: "not pulled yet" is wide, so long names lose a word ("Mercedes-Benz Sprinter…" at 320px). Try
+   "not pulled", or put it on the small line under the name.
 
 ## Needs owner decision
-- Nothing open.
+- 2026-12-28 Orange numbers in light mode are hard to read in bright sun: the average on white is 3.3:1 and "Worth about"
+  on grey is 2.7:1 (goal 4.5:1). Use a darker orange for numbers only, in light mode? Buttons and logo stay as they are.
 
 ## Owner decisions (settled, don't ask again)
 - 2026-12-24 The big number is the average, but the bid / offer limit stays based on the miles-adjusted price, or the
   median when miles can't be used. Do not base it on the average.
 
 ## Changelog
+- 2026-12-28 UI: hint texts are no longer cut off on narrow phones: "VIN or 2019 Kia Rio" in the search box and "Prices: 18500 21k" in the add-by-hand box. Saved list: the VIN ending ("…A12345") stays in one piece instead of splitting over two lines. No calculation changed.
 - 2026-12-28 First-time guide: until the Apify key and Marketplace city are set, a short two-step card shows what is missing, with a button that jumps to the right box in Settings. A saved car with no price now says why (needs a key, needs a city, or tap Pull prices), and the Saved list says "not pulled yet" instead of a dash.
 - 2026-12-28 Fix: if a VIN was saved without its model (no signal, or the VIN service was down), pulling prices searched only "2018 Ford" and averaged every Ford. The pull now looks the model up first and drops prices from such a search; if the lookup still fails it says so and doesn't spend Apify credit. The average formula is unchanged.
 - 2026-12-27 UI: the miles panel keeps "Worth about $X at 85k mi" and folds the rest (typical miles, $ per 10k miles, chart) under "How miles change the price", so Share, listings, Refresh and Buy / Maybe / Pass are about 200px closer. Once opened it stays open from car to car until you close the app. Saved list: a failed pull says "no price, tap to see why" instead of "error", and long names stop at 2 lines. Screen readers now announce saved cars as buttons, and pull progress and errors. No calculation changed.

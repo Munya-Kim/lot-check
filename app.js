@@ -455,7 +455,7 @@ function renderList() {
     const v = value(c), s = c.fetch?.s, d = v ? moved(c, v) : 0;
     const right = v ? 'avg ' + money(Math.round(v.avg / 50) * 50) : s === 'run' ? 'pulling…' : s === 'queued' ? 'queued' : s === 'err' ? 'no price' : s === 'done' ? 'no match' : 'not pulled yet';
     return `<li><button type="button" data-id="${esc(c.id)}"><span class="dot ${esc(c.verdict || '')}"${c.verdict ? ` role="img" aria-label="${esc(tc(c.verdict))}"` : ''}></span>
-      <span class="t"><b>${esc(title(c))}</b><span>${esc([auc() && c.lot && 'Lot ' + c.lot, c.miles && kmi(+c.miles), c.vin ? '…' + c.vin.slice(-6) : 'typed'].filter(Boolean).join(' · '))}</span></span>
+      <span class="t"><b>${esc(title(c))}</b><span>${[auc() && c.lot && 'Lot ' + c.lot, c.miles && kmi(+c.miles), c.vin ? '…' + c.vin.slice(-6) : 'typed'].filter(Boolean).map(t => `<span class="vn">${esc(t)}</span>`).join(' · ')}</span></span>
       <span class="p">${esc(right)}${d ? `<i title="${money(Math.abs(d))} ${d < 0 ? 'lower' : 'higher'} than the last pull">${d < 0 ? '▼' : '▲'}</i>` : ''}<span>${c.myMax ? 'max ' + money(+c.myMax) : v ? (auc() ? 'bid ≤ ' : 'offer ≤ ') + money(suggest(v.base)) : s === 'err' ? 'tap to see why' : ''}</span></span></button></li>`;
   }).join('');
   if (at) [...$('list').querySelectorAll('button')].find(b => b.dataset.id === at)?.focus({ preventScroll: true });
