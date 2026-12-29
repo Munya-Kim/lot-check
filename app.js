@@ -314,6 +314,7 @@ const title = c => [c.year, c.make, c.model, c.trim].filter(Boolean).join(' ') |
 let tick = null, lstKey = null;
 function renderStatus(c) {
   const f = c.fetch, el = $('fStatus');
+  $('pullBtn').classList.toggle('next', !f && !live(c).length && !setupNeed());   // never pulled: this is the button to tap
   clearInterval(tick); el.className = 'status';
   if (!f && !live(c).length) {                                   // saved but never pulled: say why there is no price
     const k = setupNeed();
@@ -453,10 +454,10 @@ function renderList() {
   const at = document.activeElement?.closest?.('#list button')?.dataset.id;   // the list is redrawn: keep keyboard focus on the same car
   $('list').innerHTML = shown.map(c => {
     const v = value(c), s = c.fetch?.s, d = v ? moved(c, v) : 0;
-    const right = v ? 'avg ' + money(Math.round(v.avg / 50) * 50) : s === 'run' ? 'pulling…' : s === 'queued' ? 'queued' : s === 'err' ? 'no price' : s === 'done' ? 'no match' : 'not pulled yet';
+    const right = v ? 'avg ' + money(Math.round(v.avg / 50) * 50) : s === 'run' ? 'pulling…' : s === 'queued' ? 'queued' : s === 'done' ? 'no match' : 'no price';
     return `<li><button type="button" data-id="${esc(c.id)}"><span class="dot ${esc(c.verdict || '')}"${c.verdict ? ` role="img" aria-label="${esc(tc(c.verdict))}"` : ''}></span>
       <span class="t"><b>${esc(title(c))}</b><span>${[auc() && c.lot && 'Lot ' + c.lot, c.miles && kmi(+c.miles), c.vin ? '…' + c.vin.slice(-6) : 'typed'].filter(Boolean).map(t => `<span class="vn">${esc(t)}</span>`).join(' · ')}</span></span>
-      <span class="p">${esc(right)}${d ? `<i title="${money(Math.abs(d))} ${d < 0 ? 'lower' : 'higher'} than the last pull">${d < 0 ? '▼' : '▲'}</i>` : ''}<span>${c.myMax ? 'max ' + money(+c.myMax) : v ? (auc() ? 'bid ≤ ' : 'offer ≤ ') + money(suggest(v.base)) : s === 'err' ? 'tap to see why' : ''}</span></span></button></li>`;
+      <span class="p">${esc(right)}${d ? `<i title="${money(Math.abs(d))} ${d < 0 ? 'lower' : 'higher'} than the last pull">${d < 0 ? '▼' : '▲'}</i>` : ''}<span>${c.myMax ? 'max ' + money(+c.myMax) : v ? (auc() ? 'bid ≤ ' : 'offer ≤ ') + money(suggest(v.base)) : s === 'err' ? 'tap to see why' : !s ? 'not pulled' : ''}</span></span></button></li>`;
   }).join('');
   if (at) [...$('list').querySelectorAll('button')].find(b => b.dataset.id === at)?.focus({ preventScroll: true });
 }

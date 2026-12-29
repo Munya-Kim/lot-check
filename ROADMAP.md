@@ -40,8 +40,8 @@ a throwaway page holding the test page in 320px and 375px iframes.
   (maybe fewer listings, maybe extra page fees), so only try it if the owner reports far-away listings.
 
 ## UI/UX backlog (Wednesday design run, most useful first)
-1. Saved list: "not pulled yet" is wide, so long names lose a word ("Mercedes-Benz Sprinter…" at 320px). Try
-   "not pulled", or put it on the small line under the name.
+1. "Open in Facebook Marketplace" wraps to 3 lines at 320px (2 at 375px). Try "Open Marketplace".
+2. Car card at 320px: "84,200 mi" can split, leaving "mi" alone on a line. Keep each part in one piece, like the Saved list does.
 
 ## Needs owner decision
 - 2026-12-28 Orange numbers in light mode are hard to read in bright sun: the average on white is 3.3:1 and "Worth about"
@@ -52,6 +52,7 @@ a throwaway page holding the test page in 320px and 375px iframes.
   median when miles can't be used. Do not base it on the average.
 
 ## Changelog
+- 2026-12-29 UI: Saved list: a car never pulled now says "no price" with a small "not pulled" under it (same layout as failed pulls), so long names get more room ("Mercedes-Benz Sprinter 2500 Cargo…" at 320px instead of "Mercedes-Benz Sprinter…"). On a car that was never pulled, the Pull prices button has an orange outline, so it stands out next to the blue Facebook button. No calculation changed.
 - 2026-12-28 UI: hint texts are no longer cut off on narrow phones: "VIN or 2019 Kia Rio" in the search box and "Prices: 18500 21k" in the add-by-hand box. Saved list: the VIN ending ("…A12345") stays in one piece instead of splitting over two lines. No calculation changed.
 - 2026-12-28 First-time guide: until the Apify key and Marketplace city are set, a short two-step card shows what is missing, with a button that jumps to the right box in Settings. A saved car with no price now says why (needs a key, needs a city, or tap Pull prices), and the Saved list says "not pulled yet" instead of a dash.
 - 2026-12-28 Fix: if a VIN was saved without its model (no signal, or the VIN service was down), pulling prices searched only "2018 Ford" and averaged every Ford. The pull now looks the model up first and drops prices from such a search; if the lookup still fails it says so and doesn't spend Apify credit. The average formula is unchanged.
