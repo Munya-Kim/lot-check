@@ -90,7 +90,7 @@ label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
 .list button{display:flex;gap:10px;align-items:center;width:100%;padding:10px 0;border:0;border-radius:6px;background:none;text-align:left;font-weight:400;line-height:1.45}
 .list li:first-child{border-top:0}
 .list .t{flex:1}.list .t b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.2}.list .t span{font-size:13px;color:var(--mute)}
-.list .t span .vn{white-space:nowrap}
+.nw,.list .t span .vn{white-space:nowrap}
 .list .p{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.list .p span{display:block;font-size:13px;color:var(--mute)}
 .list .p i{font-style:normal;font-size:12px;color:var(--mute);margin-left:4px}
 .lst{list-style:none;margin:8px 0 0;padding:0;font-size:14px}
@@ -228,16 +228,16 @@ details[open]>summary::after{transform:translateY(2px) rotate(225deg)}
     <summary>Settings</summary>
     <label for="mode" style="margin-top:6px">Buying from</label>
     <select id="mode">
-      <option value="auction">Dealer auction (run list, lot #, bids)</option>
-      <option value="private">Private seller (one car at a time, offers)</option>
+      <option value="auction">Dealer auction (bids)</option>
+      <option value="private">Private seller (offers)</option>
     </select>
     <label for="token" style="margin-top:10px">Apify API key</label>
     <div class="row" style="margin-top:0"><input id="token" type="password" placeholder="apify_api_…" autocomplete="off" spellcheck="false"><button type="button" id="testKey">Test</button></div>
     <p class="note" id="keyInfo">Get it from Apify Console → Settings → API &amp; Integrations. It stays on this phone only.</p>
     <label for="scraper" style="margin-top:10px">Scraper</label>
     <select id="scraper">
-      <option value="apify">Apify official (about $0.19 per car)</option>
-      <option value="memo23">memo23 (cheaper, about $0.05 per car)</option>
+      <option value="apify">Apify official: ~$0.19/car</option>
+      <option value="memo23">memo23: ~$0.05/car</option>
     </select>
     <div class="grid2">
       <div><label for="city">Marketplace city</label><input id="city" placeholder="e.g. houston"></div>
@@ -251,10 +251,11 @@ details[open]>summary::after{transform:translateY(2px) rotate(225deg)}
       <div><label for="fees" data-a="Auction fees + recon $" data-p="Repairs + costs $">Auction fees + recon $</label><input id="fees" inputmode="numeric"></div>
     </div>
     <label for="variants" style="margin-top:10px">Other versions in results</label>
-    <select id="variants">
-      <option value="1">Hide hybrids, EVs, plug-ins, Hellcat/Raptor etc. unless this car is one</option>
+    <select id="variants" aria-describedby="varNote">
+      <option value="1">Hide hybrids, EVs, etc.</option>
       <option value="0">Count every listing</option>
     </select>
+    <p class="note" id="varNote">Hide leaves out hybrids, plug-ins, EVs, Hellcats, Raptors and similar, unless this car is one.</p>
     <p class="note">City is the word in your Marketplace address, e.g. facebook.com/marketplace/<b>houston</b>. Each pull costs about <span id="costEach">$0.05</span> of Apify credit. <span data-a="Bid up to" data-p="Offer up to">Bid up to</span> = Marketplace asking price (adjusted for miles when it can be) × (1 − margin) − fees: a guide, not a valuation.</p>
     <div class="row"><button type="button" id="clearAll">Clear all saved cars</button></div>
   </details>

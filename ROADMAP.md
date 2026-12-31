@@ -40,11 +40,7 @@ a throwaway page holding the test page in 320px and 375px iframes.
   (maybe fewer listings, maybe extra page fees), so only try it if the owner reports far-away listings.
 
 ## UI/UX backlog (Wednesday design run, most useful first)
-1. Car card at 320px: "84,200 mi" can split, leaving "mi" alone on a line. Keep each part in one piece, like the Saved list does.
-2. Under the average at 375px, "now ▼ $900 lower" splits and leaves "lower" alone on a line. Keep that part in one piece.
-3. Settings: the chosen text is cut off in "Buying from" and "Scraper" (at 320px) and in "Other versions in results" (at 375px too).
-   Shorter option texts, e.g. "Hide hybrids, EVs, Raptors…".
-4. Tap height just under 44px: listing titles (40px) and "Open Apify's key page" (43px).
+1. Tap height just under 44px: listing titles (40px) and "Open Apify's key page" (43px).
 
 ## Needs owner decision
 - 2026-12-28 Orange numbers in light mode are hard to read in bright sun: the average on white is 3.3:1 and "Worth about"
@@ -55,6 +51,7 @@ a throwaway page holding the test page in 320px and 375px iframes.
   median when miles can't be used. Do not base it on the average.
 
 ## Changelog
+- 2026-12-31 UI: numbers no longer break in the middle on a car's page: "112,450 mi" and "now ▼ $900 lower" each stay on one line. In Settings, the chosen text is no longer cut off in "Buying from", "Scraper" and "Other versions in results" (shorter option texts); what "Hide" leaves out is now a small note under that box. No calculation changed.
 - 2026-12-30 UI: the grey hint text in empty boxes ("VIN or 2019 Kia Rio", "optional", "Prices: 18500 21k") is easier to read in sun: contrast went from 3.8:1 to 5.3:1 in light mode and from 4.0:1 to 6.9:1 in dark. The blue button now says "Open Marketplace" and fits on one line (it took 2 or 3); only a never-pulled car at 320px still needs 2. Its blue is slightly darker so the white text is clearer. No calculation changed.
 - 2026-12-29 UI: Saved list: a car never pulled now says "no price" with a small "not pulled" under it (same layout as failed pulls), so long names get more room ("Mercedes-Benz Sprinter 2500 Cargo…" at 320px instead of "Mercedes-Benz Sprinter…"). On a car that was never pulled, the Pull prices button has an orange outline, so it stands out next to the blue Facebook button. No calculation changed.
 - 2026-12-28 UI: hint texts are no longer cut off on narrow phones: "VIN or 2019 Kia Rio" in the search box and "Prices: 18500 21k" in the add-by-hand box. Saved list: the VIN ending ("…A12345") stays in one piece instead of splitting over two lines. No calculation changed.

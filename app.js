@@ -336,10 +336,12 @@ function renderStatus(c) {
 }
 function ago(t) { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; }
 
+// VIN, lot and miles under the car's name. Lines break between parts, never inside one.
+const subLine = c => [c.vin, auc() && c.lot && 'Lot ' + c.lot, c.miles && (+c.miles).toLocaleString('en-US') + ' mi'].filter(Boolean).map(t => `<span class="nw">${esc(t)}</span>`).join(' · ');
 function renderCurrent() {
   const c = current; $('cur').classList.toggle('hide', !c); if (!c) { clearInterval(tick); return; }
   $('vTitle').textContent = title(c);
-  $('vSub').textContent = [c.vin, auc() && c.lot && 'Lot ' + c.lot, c.miles && (+c.miles).toLocaleString('en-US') + ' mi'].filter(Boolean).join(' · ');
+  $('vSub').innerHTML = subLine(c);
   $('vTags').innerHTML = (c.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join('') + (c.offline ? '<span class="tag">Offline decode. Check the model</span>' : '');
   $('fbLink').href = fbUrl(c);
   renderStatus(c);
@@ -406,7 +408,7 @@ const moved = (c, v) => c.hist?.[0] ? Math.round((v.avg - c.hist[0].avg) / 50) *
 function histLine(c, v) {
   const h = c.hist?.[0]; if (!h) return '';
   const d = moved(c, v);
-  return `<p class="hist">Last pull ${esc(ago(h.at))}: average ${money(Math.round(h.avg / 50) * 50)} of ${esc(h.n)} · ${d ? `now <b>${d < 0 ? '▼ ' + money(-d) + ' lower' : '▲ ' + money(d) + ' higher'}</b>` : 'no real change'}</p>`;
+  return `<p class="hist">Last pull ${esc(ago(h.at))}: average ${money(Math.round(h.avg / 50) * 50)} of ${esc(h.n)} · ${d ? `<span class="nw">now <b>${d < 0 ? '▼ ' + money(-d) + ' lower' : '▲ ' + money(d) + ' higher'}</b></span>` : 'no real change'}</p>`;
 }
 // Plain-text price summary to send to someone. Leaves out the bid / offer limit, your max, notes and VIN: it may go to the seller.
 function shareText(c) {
@@ -596,7 +598,7 @@ $('myMax').oninput = () => { if (current) { current.myMax = $('myMax').value.rep
 $('cMiles').oninput = () => {
   if (!current) return;
   current.miles = +$('cMiles').value.replace(/\D/g, '') || null; touch(current); renderStats(current);
-  $('vSub').textContent = [current.vin, auc() && current.lot && 'Lot ' + current.lot, current.miles && current.miles.toLocaleString('en-US') + ' mi'].filter(Boolean).join(' · ');
+  $('vSub').innerHTML = subLine(current);
 };
 $('cMiles').onblur = () => { if (current) renderStats(current); };
 $('notes').oninput = () => { if (current) { current.notes = $('notes').value; touch(current); } };
