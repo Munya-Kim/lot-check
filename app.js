@@ -254,7 +254,7 @@ async function pull(id) {
     c.listings = [...c.listings.filter(l => l.m), ...got];
     c.fetch = { s: 'done', at: Date.now(), n: got.length };
     if (got.length) c.pulledAt = c.fetch.at;
-    if (!got.length) c.fetch = { s: 'err', msg: 'No Marketplace listings found for this search' };
+    if (!got.length) c.fetch = { s: 'err', msg: NONE };
   } catch (e) {
     console.error(e);
     if (cars[id]) c.fetch = { s: 'err', msg: e instanceof TypeError ? "Couldn't read the listings Apify sent back. Try again" : e.message };
@@ -263,10 +263,21 @@ async function pull(id) {
   if (current?.id === id) { renderCurrent(); if (c.fetch.s === 'done') navigator.vibrate?.([40, 60, 40]); }
 }
 function renderBatch() {
+  renderRetry();
   const on = batch.total > 1;
   $('batch').classList.toggle('hide', !on); if (!on) return;
   $('batchTxt').textContent = `Pulling prices: ${batch.done} of ${batch.total} cars done`;
   $('batchBar').style.width = (batch.done / batch.total * 100) + '%';
+}
+
+// Cars left without a price by a failed VIN lookup or pull (no signal, app closed): one tap tries them all again.
+// Skips cars Facebook had no listings for, since asking again would likely spend credit for nothing.
+const NONE = 'No Marketplace listings found for this search';
+const failed = () => Object.values(cars).filter(c => c.fetch?.s === 'err' && c.fetch.msg !== NONE && !live(c).length);
+function renderRetry() {
+  const n = active || queue.length ? 0 : failed().length;        // wait until the pulls in progress are done
+  $('retryBtn').classList.toggle('hide', !n);
+  $('retryBtn').textContent = `Retry ${n} failed car${n === 1 ? '' : 's'} (~${money0(n * costPer())})`;
 }
 
 // ---------- stats ----------
@@ -427,6 +438,26 @@ async function shareCar() {
     else { await navigator.clipboard.writeText(text); toast('Price copied. Paste it in a message'); }
   } catch (e) { if (e.name !== 'AbortError') toast("Couldn't share on this phone"); }   // AbortError: you closed the share menu
 }
+// Every saved car as a spreadsheet file. Made on the phone: it only goes where you send it.
+const cell = s => { s = String(s ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };   // the ' stops a spreadsheet running text as a formula
+function csvText() {
+  const r = n => n == null ? '' : Math.round(n), head = ['Lot', 'Year', 'Make', 'Model', 'Trim', 'VIN', 'Miles', 'Average asking price', 'Low', 'Median', 'High', 'Listings', 'Similar-miles price',
+    auc() ? 'Bid up to' : 'Offer up to', auc() ? 'My max bid' : 'My max offer', 'Decision', 'Notes', 'Prices pulled'];
+  const rows = sortedCars().map(c => {
+    const v = value(c), at = v && (c.pulledAt || c.fetch?.at);
+    return [c.lot, c.year, c.make, c.model, c.trim, c.vin, c.miles, v && Math.round(v.avg / 50) * 50, r(v?.lo), r(v?.med), r(v?.hi), v?.n, v && v.how !== 'median' ? r(v.base) : '',
+      v && r(suggest(v.base)), c.myMax, tc(c.verdict || ''), c.notes, at ? new Date(at).toLocaleDateString('en-CA') : ''];
+  });
+  return [head, ...rows].map(x => x.map(cell).join(',')).join('\r\n');
+}
+async function exportCsv() {
+  const name = `lot-check-${new Date().toLocaleDateString('en-CA')}.csv`, file = new File(['\ufeff' + csvText()], name, { type: 'text/csv' });
+  try {
+    if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file] });
+  } catch (e) { if (e.name === 'AbortError') return; }           // you closed the share menu; anything else: save the file instead
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast('Saved ' + name);
+}
 function drawChart(v, cm) {
   const svg = $('mChart'), pts = v.pts; svg.classList.toggle('hide', pts.length < 3); if (pts.length < 3) return;
   const W = 320, H = 150, L = 40, R = 10, T = 8, B = 22;
@@ -446,13 +477,15 @@ function drawChart(v, cm) {
   }
   svg.innerHTML = s;
 }
+const sortedCars = () => Object.values(cars).sort((a, b) => (a.lot && b.lot && !isNaN(a.lot) && !isNaN(b.lot)) ? a.lot - b.lot : b.updated - a.updated);
 function renderList() {
-  const all = Object.values(cars).sort((a, b) => (a.lot && b.lot && !isNaN(a.lot) && !isNaN(b.lot)) ? a.lot - b.lot : b.updated - a.updated);
+  const all = sortedCars();
   const f = $('filter').value.trim().toLowerCase();
   const shown = f ? all.filter(c => [title(c), c.vin, c.lot, c.notes].join(' ').toLowerCase().includes(f)) : all;
   $('count').textContent = `${all.length} saved`;
   $('empty').classList.toggle('hide', all.length > 0);
   $('filter').classList.toggle('hide', all.length < 6);
+  $('csvBtn').classList.toggle('hide', !all.length); renderRetry();
   const at = document.activeElement?.closest?.('#list button')?.dataset.id;   // the list is redrawn: keep keyboard focus on the same car
   $('list').innerHTML = shown.map(c => {
     const v = value(c), s = c.fetch?.s, d = v ? moved(c, v) : 0;
@@ -579,6 +612,8 @@ $('photo').onchange = async e => {
 // ---------- events ----------
 $('form').onsubmit = e => { e.preventDefault(); lookup($('q').value, false); };
 $('shareBtn').onclick = shareCar;
+$('csvBtn').onclick = exportCsv;
+$('retryBtn').onclick = () => enqueue(failed().map(c => c.id));
 $('suGo').onclick = openSetup;
 $('fStatus').onclick = e => { if (e.target.closest('button')) openSetup(); };
 $('pullBtn').onclick = () => { if (current) enqueue([current.id]); };

@@ -209,8 +209,10 @@ details[open]>summary::after{transform:translateY(2px) rotate(225deg)}
   <section class="card">
     <h2>Saved this week</h2>
     <div id="batch" class="hide"><p class="note" id="batchTxt" style="margin:0"></p><div class="bar"><i id="batchBar"></i></div></div>
+    <button type="button" id="retryBtn" class="hide" style="width:100%;margin:8px 0"></button>
     <input id="filter" placeholder="Filter by lot, VIN, make…" aria-label="Filter saved cars" class="hide" style="margin:8px 0">
     <ul class="list" id="list"></ul>
+    <button type="button" id="csvBtn" class="hide" style="width:100%;margin-top:10px">Export list to spreadsheet</button>
     <p class="note" id="empty">Nothing yet. Scan a car or type a VIN<span class="auc">, or load the run list below</span>. Cars clear themselves 7 days after you add them.</p>
   </section>
 

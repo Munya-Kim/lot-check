@@ -28,10 +28,11 @@ Pictures while the Browser pane is hidden come out grey. Worked on 2026-12-26: h
 a throwaway page holding the test page in 320px and 375px iframes.
 
 ## Backlog (top = next)
-1. Export all saved cars as CSV (sharing one car is done).
-2. Testing: a tiny test page (built from index.html + app.js with a localStorage shim) could live in a
+1. Testing: a tiny test page (built from index.html + app.js with a localStorage shim) could live in a
    `tests/` folder so each run doesn't rebuild it by hand.
-3. Run list: cars whose VIN lookup failed could be retried together with one tap (today: Try again on each car).
+2. No signal: pages from a Wi-Fi sign-in screen or an error reply can be saved over the offline copy of the app (`sw.js` stores every
+   reply). Store only good ones.
+3. Retry button: with many cars, ask for a second tap when the cost is over about $5.
 
 ## Looked into, not building
 - 2026-12-25 Search radius setting: it would do nothing. memo23's `radiusKm` docs say Facebook's logged-out search
@@ -51,6 +52,9 @@ a throwaway page holding the test page in 320px and 375px iframes.
   median when miles can't be used. Do not base it on the average.
 
 ## Changelog
+- 2027-01-01 "Retry 3 failed cars (~$0.56)" button above the Saved list: one tap tries again every car left without a price by a failed VIN lookup, a failed pull or closing the app mid-pull. Skips cars that Marketplace had no listings for, and hides while pulls are running. No calculation changed.
+- 2027-01-01 "Export list to spreadsheet" button under the Saved list: a CSV of every saved car (lot, vehicle, VIN, miles, average, low / median / high, similar-miles price, bid or offer limit, your max, decision, notes, pull date). Phones open the share menu, computers save the file. It includes your limit and notes, so it is for you, not the seller.
+- 2027-01-01 Testing note: the preview server still can't be approved unattended. Worked: throwaway page outside the repo (storage shim with mock cars, stubbed `fetch`, app.js inlined) run in headless Edge with `--dump-dom` for results and `--screenshot` for pictures.
 - 2026-12-31 UI: numbers no longer break in the middle on a car's page: "112,450 mi" and "now ▼ $900 lower" each stay on one line. In Settings, the chosen text is no longer cut off in "Buying from", "Scraper" and "Other versions in results" (shorter option texts); what "Hide" leaves out is now a small note under that box. No calculation changed.
 - 2026-12-30 UI: the grey hint text in empty boxes ("VIN or 2019 Kia Rio", "optional", "Prices: 18500 21k") is easier to read in sun: contrast went from 3.8:1 to 5.3:1 in light mode and from 4.0:1 to 6.9:1 in dark. The blue button now says "Open Marketplace" and fits on one line (it took 2 or 3); only a never-pulled car at 320px still needs 2. Its blue is slightly darker so the white text is clearer. No calculation changed.
 - 2026-12-29 UI: Saved list: a car never pulled now says "no price" with a small "not pulled" under it (same layout as failed pulls), so long names get more room ("Mercedes-Benz Sprinter 2500 Cargo…" at 320px instead of "Mercedes-Benz Sprinter…"). On a car that was never pulled, the Pull prices button has an orange outline, so it stands out next to the blue Facebook button. No calculation changed.
