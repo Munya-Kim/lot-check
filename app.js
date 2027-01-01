@@ -364,7 +364,7 @@ function renderCurrent() {
   $('lstTip').textContent = [web && 'Tap a price to count it or leave it out.', hand && 'Tap a price you added by hand to remove it.'].filter(Boolean).join(' ');
   const key = c.id + '|' + (c.pulledAt || '');                 // new car or new pull: start closed, unless nothing counts yet or it's all hand-added
   if (key !== lstKey) { lstKey = key; $('lstWrap').open = !web || !live(c).length; }
-  $('lst').innerHTML = sorted.map(l => `<li><a ${l.u ? `href="${esc(l.u)}" target="_blank" rel="noopener"` : ''}><span class="${l.x ? 'x' : ''}">${l.m ? 'Added by hand' : esc(l.t || 'Listing')}</span>${l.mi ? ' · ' + kmi(l.mi) : ''}${l.x ? ' (' + esc(l.x) + ')' : ''}</a>` +
+  $('lst').innerHTML = sorted.map(l => `<li><a ${l.u ? `href="${esc(l.u)}" target="_blank" rel="noopener"` : ''}><span><span class="${l.x ? 'x' : ''}">${l.m ? 'Added by hand' : esc(l.t || 'Listing')}</span>${l.mi ? ` · <span class="nw">${kmi(l.mi)}</span>` : ''}${l.x ? ' (' + esc(l.x) + ')' : ''}</span></a>` +
     `<button type="button" class="chip${l.x ? ' x' : ''}${l.m ? ' m' : ''}" data-i="${l.i}" aria-label="${money(l.p)}, ${l.m ? 'added by hand. Remove' : l.x ? 'not counted. Count it' : 'counted. Leave it out'}">${money(l.p)}</button></li>`).join('');
   renderStats(c);
   $('myMax').value = c.myMax || ''; $('notes').value = c.notes || '';
