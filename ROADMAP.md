@@ -41,8 +41,7 @@ a throwaway page holding the test page in 320px and 375px iframes.
   (maybe fewer listings, maybe extra page fees), so only try it if the owner reports far-away listings.
 
 ## UI/UX backlog (Wednesday design run, most useful first)
-1. The note under "Bid up to" says "(2 hidden)" and the line under the price scale says "Not counted: ..." for the same listings. Drop the first.
-2. Saved list at 320px: the VIN ending ("…A12345") often drops to a third line.
+1. Saved list at 320px, auction mode: lot + miles + VIN ending needs about 168px and has 129px, so the VIN ending ("…A12345") drops to a third line. Fine at 375px. Low value: looked at on 2027-01-02, every fix means hiding miles, the VIN ending or the "avg" label.
 
 ## Needs owner decision
 - 2026-12-28 Orange numbers in light mode are hard to read in bright sun: the average on white is 3.3:1 and "Worth about"
@@ -53,6 +52,7 @@ a throwaway page holding the test page in 320px and 375px iframes.
   median when miles can't be used. Do not base it on the average.
 
 ## Changelog
+- 2027-01-02 UI: the note under "Bid up to" / "Offer up to" now only says how the limit is worked out ("The 112k mi price minus 20% and $800 fees"), usually one line instead of two or three. The listing count is already above the average and the left-out listings are explained under the price scale. No calculation changed.
 - 2027-01-01 UI: in the listings, a title's tap area is now at least 44px tall (one-line titles were 20px), so it is easier to open a listing; rows are the same height as before. Miles there ("64k mi") no longer split over two lines. "Open Apify's key page" in the setup guide is 2px taller for the same reason. No calculation changed.
 - 2027-01-01 "Retry 3 failed cars (~$0.56)" button above the Saved list: one tap tries again every car left without a price by a failed VIN lookup, a failed pull or closing the app mid-pull. Skips cars that Marketplace had no listings for, and hides while pulls are running. No calculation changed.
 - 2027-01-01 "Export list to spreadsheet" button under the Saved list: a CSV of every saved car (lot, vehicle, VIN, miles, average, low / median / high, similar-miles price, bid or offer limit, your max, decision, notes, pull date). Phones open the share menu, computers save the file. It includes your limit and notes, so it is for you, not the seller.

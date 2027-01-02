@@ -398,9 +398,8 @@ function renderStats(c) {
   drawChart(v, cm);
 
   $('sMax').textContent = money(suggest(v.base));
-  const hidden = c.listings.length - on.length;
-  const basis = v.how === 'miles' ? `the ${kmi(cm)} price` : v.how === 'near' ? 'similar-miles median' : 'median';
-  $('maxNote').textContent = `From ${on.length} Marketplace listing${on.length > 1 ? 's' : ''}${hidden ? ` (${hidden} hidden)` : ''} · ${basis} minus ${mg()}% and ${money(+fe())} ${auc() ? "fees" : "costs"}`;
+  const basis = v.how === 'miles' ? `The ${kmi(cm)} price` : v.how === 'near' ? 'Similar-miles median' : 'Median';   // how many were counted or left out is already on screen
+  $('maxNote').textContent = `${basis} minus ${mg()}% and ${money(+fe())} ${auc() ? "fees" : "costs"}`;
 }
 // Why listings aren't counted, in one line ("2 hybrids, 1 duplicate not counted").
 const XN = { 'too low': 'under $1,000', 'hidden by you': 'hidden by you', electric: 'EV', 'trd pro': 'TRD Pro', 'type r': 'Type R' };
